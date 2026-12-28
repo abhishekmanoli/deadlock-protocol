@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#020611" />
+    <title>Offline — DEADLOCK PROTOCOL</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+      body {
+        min-height: 100vh;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: radial-gradient(circle at 50% 35%, #0a1b34 0%, #020611 72%);
+        color: #e2f1ff;
+        font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      .card {
+        width: 100%;
+        max-width: 440px;
+        background: rgba(7, 17, 38, 0.92);
+        border: 1px solid rgba(34, 211, 238, 0.42);
+        border-radius: 14px;
+        padding: 28px 26px;
+        text-align: center;
+        box-shadow: 0 20px 60px rgba(0, 0, 0, 0.65), 0 0 28px rgba(14, 165, 233, 0.14);
+      }
+      .logo {
+        width: 68px;
+        height: 68px;
+        margin: 0 auto 14px;
+        display: block;
+      }
+      .status {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 5px 12px;
+        border-radius: 999px;
+        border: 1px solid rgba(248, 113, 113, 0.5);
+        background: rgba(127, 29, 29, 0.28);
+        color: #fca5a5;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        margin-bottom: 14px;
+      }
+      .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: #ef4444;
+        box-shadow: 0 0 10px #ef4444;
+      }
+      h1 {
+        font-size: 22px;
+        letter-spacing: 0.08em;
+        color: #f0f9ff;
+        margin-bottom: 4px;
+      }
+      .subtitle {
+        font-size: 12px;
+        letter-spacing: 0.24em;
+        color: #22d3ee;
+        margin-bottom: 18px;
+        text-transform: uppercase;
+      }
+      p {
+        font-size: 14px;
+        line-height: 1.55;
+        color: #cbd5e1;
+        margin-bottom: 22px;
+      }
+      button {
+        width: 100%;
+        padding: 12px 18px;
+        border-radius: 8px;
+        border: 1px solid #7dd3fc;
+        background: linear-gradient(135deg, #0891b2, #2563eb);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+        cursor: pointer;
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      .hint {
+        margin-top: 14px;
+        margin-bottom: 0;
+        font-size: 12px;
+        color: #64748b;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <svg class="logo" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" aria-hidden="true">
+        <path d="M256 64 L416 144 V280 C416 376 340 434 256 462 C172 434 96 376 96 280 V144 Z" fill="rgba(14,165,233,0.12)" stroke="#22d3ee" stroke-width="20"/>
+        <polygon points="256,158 342,208 342,306 256,356 170,306 170,208" fill="none" stroke="#a855f7" stroke-width="14"/>
+        <circle cx="256" cy="257" r="42" fill="#22d3ee"/>
+      </svg>
+      <div class="status"><span class="dot"></span>Connection Offline</div>
+      <h1>DEADLOCK PROTOCOL</h1>
+      <div class="subtitle">Cyber Defence</div>
+      <p>
+        Network connectivity is required to load the game and download uncached 3D environment, character, animation, and HDR lighting assets.
+      </p>
+      <button type="button" onclick="window.location.href='/'">Retry Connection</button>
+      <p class="hint">Reconnect to Wi-Fi or mobile data, then retry.</p>
+    </main>
+  </body>
+</html>
