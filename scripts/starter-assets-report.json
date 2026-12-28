@@ -1,0 +1,218 @@
+[
+  {
+    "label": "HDRI: machine_shop_02",
+    "ok": true,
+    "files": [
+      {
+        "path": "public/assets/hdr/machine_shop_02_1k.hdr",
+        "bytes": 1695085,
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/machine_shop_02_1k.hdr",
+        "check": "Valid RADIANCE HDR"
+      }
+    ]
+  },
+  {
+    "label": "HDRI: peppermint_powerplant",
+    "ok": true,
+    "files": [
+      {
+        "path": "public/assets/hdr/peppermint_powerplant_1k.hdr",
+        "bytes": 1773702,
+        "url": "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/peppermint_powerplant_1k.hdr",
+        "check": "Valid RADIANCE HDR"
+      }
+    ]
+  },
+  {
+    "label": "Material: concrete_floor_worn_001",
+    "ok": true,
+    "files": [
+      {
+        "path": "public/assets/materials/concrete/concrete_floor_worn_001_diff_1k.jpg",
+        "bytes": 118806,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/materials/concrete/concrete_floor_worn_001_nor_gl_1k.jpg",
+        "bytes": 110906,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/materials/concrete/concrete_floor_worn_001_rough_1k.jpg",
+        "bytes": 181942,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_rough_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/materials/concrete/concrete_floor_worn_001_arm_1k.jpg",
+        "bytes": 152919,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_arm_1k.jpg",
+        "check": "Valid JPEG"
+      }
+    ]
+  },
+  {
+    "label": "Material: concrete_floor_damaged_01",
+    "ok": true,
+    "files": [
+      {
+        "path": "public/assets/materials/floors/concrete_floor_damaged_01_diff_1k.jpg",
+        "bytes": 596910,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_damaged_01/concrete_floor_damaged_01_diff_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/materials/floors/concrete_floor_damaged_01_nor_gl_1k.jpg",
+        "bytes": 665253,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_damaged_01/concrete_floor_damaged_01_nor_gl_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/materials/floors/concrete_floor_damaged_01_rough_1k.jpg",
+        "bytes": 629198,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_damaged_01/concrete_floor_damaged_01_rough_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/materials/floors/concrete_floor_damaged_01_arm_1k.jpg",
+        "bytes": 738004,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_damaged_01/concrete_floor_damaged_01_arm_1k.jpg",
+        "check": "Valid JPEG"
+      }
+    ]
+  },
+  {
+    "label": "Material: metal_plate",
+    "ok": true,
+    "files": [
+      {
+        "path": "public/assets/materials/metal/metal_plate_diff_1k.jpg",
+        "bytes": 692234,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_diff_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/materials/metal/metal_plate_nor_gl_1k.jpg",
+        "bytes": 770307,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_nor_gl_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/materials/metal/metal_plate_rough_1k.jpg",
+        "bytes": 775206,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_rough_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/materials/metal/metal_plate_arm_1k.jpg",
+        "bytes": 1004043,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_arm_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/materials/metal/metal_plate_metal_1k.jpg",
+        "bytes": 884738,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/metal_plate/metal_plate_metal_1k.jpg",
+        "check": "Valid JPEG"
+      }
+    ]
+  },
+  {
+    "label": "Model: modular_airduct_rectangular_01",
+    "ok": true,
+    "files": [
+      {
+        "path": "public/assets/environment/industrial/modular_airduct_rectangular_01/modular_airduct_rectangular_01_1k.gltf",
+        "bytes": 37157,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/modular_airduct_rectangular_01/modular_airduct_rectangular_01_1k.gltf",
+        "check": "Valid GLTF JSON"
+      },
+      {
+        "path": "public/assets/environment/industrial/modular_airduct_rectangular_01/textures/modular_airduct_rectangular_01_parts01_nor_gl_1k.jpg",
+        "bytes": 63936,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_airduct_rectangular_01/modular_airduct_rectangular_01_parts01_nor_gl_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/environment/industrial/modular_airduct_rectangular_01/textures/modular_airduct_rectangular_01_parts02_nor_gl_1k.jpg",
+        "bytes": 88121,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_airduct_rectangular_01/modular_airduct_rectangular_01_parts02_nor_gl_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/environment/industrial/modular_airduct_rectangular_01/textures/modular_airduct_rectangular_01_parts02_diff_1k.jpg",
+        "bytes": 158760,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_airduct_rectangular_01/modular_airduct_rectangular_01_parts02_diff_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/environment/industrial/modular_airduct_rectangular_01/modular_airduct_rectangular_01.bin",
+        "bytes": 1795116,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/modular_airduct_rectangular_01/modular_airduct_rectangular_01.bin",
+        "check": "Downloaded"
+      },
+      {
+        "path": "public/assets/environment/industrial/modular_airduct_rectangular_01/textures/modular_airduct_rectangular_01_parts01_arm_1k.jpg",
+        "bytes": 247732,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_airduct_rectangular_01/modular_airduct_rectangular_01_parts01_arm_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/environment/industrial/modular_airduct_rectangular_01/textures/modular_airduct_rectangular_01_parts02_arm_1k.jpg",
+        "bytes": 188686,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_airduct_rectangular_01/modular_airduct_rectangular_01_parts02_arm_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/environment/industrial/modular_airduct_rectangular_01/textures/modular_airduct_rectangular_01_parts01_diff_1k.jpg",
+        "bytes": 187245,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/modular_airduct_rectangular_01/modular_airduct_rectangular_01_parts01_diff_1k.jpg",
+        "check": "Valid JPEG"
+      }
+    ]
+  },
+  {
+    "label": "Model: portable_generator",
+    "ok": true,
+    "files": [
+      {
+        "path": "public/assets/environment/props/portable_generator/portable_generator_1k.gltf",
+        "bytes": 10130,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/portable_generator/portable_generator_1k.gltf",
+        "check": "Valid GLTF JSON"
+      },
+      {
+        "path": "public/assets/environment/props/portable_generator/textures/portable_generator_spec_1k.jpg",
+        "bytes": 23119,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/portable_generator/portable_generator_spec_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/environment/props/portable_generator/textures/portable_generator_nor_gl_1k.jpg",
+        "bytes": 818829,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/portable_generator/portable_generator_nor_gl_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/environment/props/portable_generator/textures/portable_generator_diff_1k.jpg",
+        "bytes": 755079,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/portable_generator/portable_generator_diff_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/environment/props/portable_generator/textures/portable_generator_arm_1k.jpg",
+        "bytes": 887711,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/jpg/1k/portable_generator/portable_generator_arm_1k.jpg",
+        "check": "Valid JPEG"
+      },
+      {
+        "path": "public/assets/environment/props/portable_generator/portable_generator.bin",
+        "bytes": 939572,
+        "url": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/8k/portable_generator/portable_generator.bin",
+        "check": "Downloaded"
+      }
+    ]
+  }
+]

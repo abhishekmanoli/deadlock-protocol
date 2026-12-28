@@ -1,0 +1,31 @@
+# Dependencies & build output
+node_modules/
+dist/
+
+# macOS & OS metadata
+.DS_Store
+
+# TypeScript & bundler caches
+*.tsbuildinfo
+.vite/
+
+# Environment variables & secrets
+.env
+.env.*
+!.env.example
+
+# Test coverage
+coverage/
+
+# Local-only backups / duplicate raw assets
+/ALEX.fbx
+/Alex_idle.fbx
+/Alex_Walking.fbx
+/Alex_Running.fbx
+blender/scenes/*.backup.blend
+blender/scenes/*.blend1
+
+# Python generated files
+__pycache__/
+*.pyc
+*.pyo
