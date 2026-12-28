@@ -30,6 +30,8 @@ export interface PlayerCharacterProps {
   walkAnimationUrl?: string;
   /** Running animation FBX URL served from public/ */
   runAnimationUrl?: string;
+  /** Uses restrained fill/rim lighting for mobile / low-tier unshadowed scenes */
+  lowPowerLighting?: boolean;
 }
 
 const DEFAULT_MODEL_URL = '/assets/characters/ALEX.fbx';
@@ -58,6 +60,7 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
   idleAnimationUrl = DEFAULT_IDLE_URL,
   walkAnimationUrl = DEFAULT_WALK_URL,
   runAnimationUrl = DEFAULT_RUN_URL,
+  lowPowerLighting = false,
 }) => {
   const [model, setModel] = useState<THREE.Group | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
@@ -314,11 +317,20 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
       rotation={[0, rotationY, 0]}
     >
       {model && <primitive object={model} />}
-      {/* Balanced 3-point character fill & rim lighting so Alex's outfit textures read clearly from every angle */}
-      <pointLight position={[1.2, 2.3, 1.8]} color="#e6f4ff" intensity={6.5} distance={7.5} />
-      <pointLight position={[-1.4, 2.2, -1.8]} color="#c8e6ff" intensity={5.5} distance={7.5} />
-      <pointLight position={[1.1, 1.9, -1.8]} color="#67e8f9" intensity={3.8} distance={6.5} />
-      <pointLight position={[0, 0.7, -1.5]} color="#bae6fd" intensity={3.2} distance={5.0} />
+      {/* Balanced 3-point character lighting on desktop; restrained 2-light fill/rim on mobile/low tier so bright unshadowed rooms never wash out */}
+      {lowPowerLighting ? (
+        <>
+          <pointLight position={[1.2, 2.2, 1.8]} color="#dceeff" intensity={1.35} distance={4.8} />
+          <pointLight position={[-1.2, 2.0, -1.6]} color="#67e8f9" intensity={0.85} distance={4.5} />
+        </>
+      ) : (
+        <>
+          <pointLight position={[1.2, 2.3, 1.8]} color="#e6f4ff" intensity={6.5} distance={7.5} />
+          <pointLight position={[-1.4, 2.2, -1.8]} color="#c8e6ff" intensity={5.5} distance={7.5} />
+          <pointLight position={[1.1, 1.9, -1.8]} color="#67e8f9" intensity={3.8} distance={6.5} />
+          <pointLight position={[0, 0.7, -1.5]} color="#bae6fd" intensity={3.2} distance={5.0} />
+        </>
+      )}
     </group>
   );
 };

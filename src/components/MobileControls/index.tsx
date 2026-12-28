@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Pause, Terminal, RotateCw, Zap, Hand, X, ArrowDownToLine } from 'lucide-react';
+import { Pause, Terminal, RotateCw, Zap, Hand, X, ArrowDownToLine, HelpCircle } from 'lucide-react';
 import { useGameStore } from '../../game/store';
 import { mobileInput, resetMobileInput } from '../../game/mobileInput';
 import { useDeviceCapabilities } from '../../utils/deviceCapabilities';
@@ -22,8 +22,14 @@ export const MobileControls: React.FC = () => {
 
   const setPaused = useGameStore((s) => s.setPaused);
   const toggleAcademicMode = useGameStore((s) => s.toggleAcademicMode);
+  const toggleGuidanceHelp = useGameStore((s) => s.toggleGuidanceHelp);
   const openTerminal = useGameStore((s) => s.openTerminal);
   const setCrouching = useGameStore((s) => s.setCrouching);
+  const mode = useGameStore((s) => s.mode);
+  const isShortLandscape = !caps.isPortrait && caps.height <= 500;
+  const joyRadius = isShortLandscape ? 42 : JOYSTICK_RADIUS;
+  const btnSize = isShortLandscape ? 44 : 52;
+  const actSize = isShortLandscape ? 58 : 66;
 
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const [sprintOn, setSprintOn] = useState(false);
@@ -72,13 +78,13 @@ export const MobileControls: React.FC = () => {
     const dx = cx - joyOrigin.current.x;
     const dy = cy - joyOrigin.current.y;
     const dist = Math.hypot(dx, dy);
-    const clamped = Math.min(JOYSTICK_RADIUS, dist);
+    const clamped = Math.min(joyRadius, dist);
     const ang = Math.atan2(dy, dx);
     const kx = dist > 0.001 ? Math.cos(ang) * clamped : 0;
     const ky = dist > 0.001 ? Math.sin(ang) * clamped : 0;
     setKnob({ x: kx, y: ky });
-    mobileInput.moveX = kx / JOYSTICK_RADIUS;
-    mobileInput.moveY = -ky / JOYSTICK_RADIUS; // up on screen = forward (+1)
+    mobileInput.moveX = kx / joyRadius;
+    mobileInput.moveY = -ky / joyRadius; // up on screen = forward (+1)
   };
 
   const onJoyMove = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -173,57 +179,77 @@ export const MobileControls: React.FC = () => {
         }}
       />
 
-      {/* Touch Pause + Academic quick buttons (since phones have no ESC/TAB keys) */}
+      {/* Touch Pause + Academic + Help quick buttons (replaces desktop ESC/TAB/H keycaps) */}
       <div
         style={{
           position: 'fixed',
-          top: 'max(14px, env(safe-area-inset-top))',
+          top: isShortLandscape ? 'max(6px, env(safe-area-inset-top))' : 'max(10px, env(safe-area-inset-top))',
           left: '50%',
           transform: 'translateX(-50%)',
-          display: caps.deviceClass === 'mobile' && caps.isPortrait && !rotateDismissed ? 'none' : 'flex',
-          gap: '0.45rem',
+          display: 'flex',
+          gap: '0.4rem',
           pointerEvents: 'auto',
         }}
       >
+        {mode === 'CAMPAIGN' && (
+          <button
+            type="button"
+            onClick={() => toggleGuidanceHelp()}
+            aria-label="Open ATLAS Help"
+            style={{
+              width: isShortLandscape ? 34 : 38,
+              height: isShortLandscape ? 34 : 38,
+              borderRadius: '50%',
+              border: '1px solid rgba(56,189,248,0.52)',
+              background: 'rgba(4, 12, 26, 0.88)',
+              color: '#7dd3fc',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <HelpCircle size={15} />
+          </button>
+        )}
         <button
           type="button"
           onClick={() => toggleAcademicMode()}
           aria-label="Open Academic Data"
           style={{
-            width: 38,
-            height: 38,
+            width: isShortLandscape ? 34 : 38,
+            height: isShortLandscape ? 34 : 38,
             borderRadius: '50%',
-            border: '1px solid rgba(168,85,247,0.5)',
-            background: 'rgba(6, 14, 30, 0.72)',
+            border: '1px solid rgba(168,85,247,0.52)',
+            background: 'rgba(4, 12, 26, 0.88)',
             color: '#d8b4fe',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Terminal size={16} />
+          <Terminal size={15} />
         </button>
         <button
           type="button"
           onClick={() => setPaused(true)}
           aria-label="Pause Game"
           style={{
-            width: 38,
-            height: 38,
+            width: isShortLandscape ? 34 : 38,
+            height: isShortLandscape ? 34 : 38,
             borderRadius: '50%',
-            border: '1px solid rgba(56,189,248,0.5)',
-            background: 'rgba(6, 14, 30, 0.72)',
+            border: '1px solid rgba(56,189,248,0.52)',
+            background: 'rgba(4, 12, 26, 0.88)',
             color: '#7dd3fc',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
           }}
         >
-          <Pause size={16} />
+          <Pause size={15} />
         </button>
       </div>
 
-      {/* LEFT THUMB: Ergonomic Virtual Joystick */}
+      {/* LEFT THUMB: Ergonomic Virtual Joystick (solid crisp surface — no blur overhead on Android) */}
       <div
         onPointerDown={onJoyDown}
         onPointerMove={onJoyMove}
@@ -232,14 +258,13 @@ export const MobileControls: React.FC = () => {
         aria-label="Movement Joystick"
         style={{
           position: 'fixed',
-          left: 'max(22px, env(safe-area-inset-left))',
-          bottom: 'max(26px, env(safe-area-inset-bottom))',
-          width: JOYSTICK_RADIUS * 2 + 12,
-          height: JOYSTICK_RADIUS * 2 + 12,
+          left: isShortLandscape ? 'max(14px, env(safe-area-inset-left))' : 'max(20px, env(safe-area-inset-left))',
+          bottom: isShortLandscape ? 'max(14px, env(safe-area-inset-bottom))' : 'max(24px, env(safe-area-inset-bottom))',
+          width: joyRadius * 2 + 12,
+          height: joyRadius * 2 + 12,
           borderRadius: '50%',
-          background: 'rgba(6, 16, 34, 0.44)',
-          border: '1.5px solid rgba(56, 189, 248, 0.42)',
-          backdropFilter: 'blur(6px)',
+          background: 'rgba(4, 12, 26, 0.62)',
+          border: '1.5px solid rgba(56, 189, 248, 0.5)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
@@ -249,12 +274,11 @@ export const MobileControls: React.FC = () => {
       >
         <div
           style={{
-            width: 46,
-            height: 46,
+            width: isShortLandscape ? 38 : 44,
+            height: isShortLandscape ? 38 : 44,
             borderRadius: '50%',
-            background: 'radial-gradient(circle, rgba(56,189,248,0.85), rgba(14,165,233,0.45))',
+            background: 'rgba(14, 165, 233, 0.72)',
             border: '1.5px solid #bae6fd',
-            boxShadow: '0 0 14px rgba(34,211,238,0.45)',
             transform: `translate(${knob.x}px, ${knob.y}px)`,
             transition: joyPointerId.current === null ? 'transform 0.1s ease-out' : 'none',
           }}
@@ -265,16 +289,16 @@ export const MobileControls: React.FC = () => {
       <div
         style={{
           position: 'fixed',
-          right: 'max(22px, env(safe-area-inset-right))',
-          bottom: 'max(74px, env(safe-area-inset-bottom))',
+          right: isShortLandscape ? 'max(14px, env(safe-area-inset-right))' : 'max(20px, env(safe-area-inset-right))',
+          bottom: isShortLandscape ? 'max(14px, env(safe-area-inset-bottom))' : 'max(24px, env(safe-area-inset-bottom))',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'flex-end',
-          gap: '0.6rem',
+          gap: isShortLandscape ? '0.42rem' : '0.55rem',
           pointerEvents: 'none',
         }}
       >
-        <div style={{ display: 'flex', gap: '0.6rem', pointerEvents: 'auto' }}>
+        <div style={{ display: 'flex', gap: '0.48rem', pointerEvents: 'auto' }}>
           <button
             type="button"
             onPointerDown={(e) => {
@@ -283,21 +307,21 @@ export const MobileControls: React.FC = () => {
             }}
             aria-label="Toggle Crouch"
             style={{
-              width: 50,
-              height: 50,
+              width: btnSize,
+              height: btnSize,
               borderRadius: '50%',
-              border: `1.5px solid ${isCrouching ? '#a855f7' : 'rgba(148,163,184,0.42)'}`,
-              background: isCrouching ? 'rgba(168,85,247,0.34)' : 'rgba(6, 16, 34, 0.56)',
+              border: `1.5px solid ${isCrouching ? '#a855f7' : 'rgba(148,163,184,0.48)'}`,
+              background: isCrouching ? 'rgba(168,85,247,0.42)' : 'rgba(4, 12, 26, 0.82)',
               color: '#e2f1ff',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '0.52rem',
+              fontSize: '0.6rem',
               fontFamily: 'Orbitron, sans-serif',
             }}
           >
-            <ArrowDownToLine size={16} />
+            <ArrowDownToLine size={15} />
           </button>
 
           <button
@@ -310,26 +334,47 @@ export const MobileControls: React.FC = () => {
             }}
             aria-label="Toggle Sprint"
             style={{
-              width: 56,
-              height: 56,
+              width: btnSize + 4,
+              height: btnSize + 4,
               borderRadius: '50%',
-              border: `1.5px solid ${sprintOn ? '#fbbf24' : 'rgba(56,189,248,0.48)'}`,
-              background: sprintOn ? 'rgba(251,191,36,0.34)' : 'rgba(6, 16, 34, 0.56)',
+              border: `1.5px solid ${sprintOn ? '#fbbf24' : 'rgba(56,189,248,0.52)'}`,
+              background: sprintOn ? 'rgba(251,191,36,0.4)' : 'rgba(4, 12, 26, 0.82)',
               color: sprintOn ? '#fde68a' : '#7dd3fc',
               display: 'flex',
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '0.5rem',
+              fontSize: '0.58rem',
               fontFamily: 'Orbitron, sans-serif',
               fontWeight: 700,
-              gap: '2px',
+              gap: '1px',
             }}
           >
-            <Zap size={17} />
+            <Zap size={15} />
             <span>RUN</span>
           </button>
         </div>
+
+        {/* Context label right above ACT when near an interactable (replaces desktop [E] prompt!) */}
+        {nearbyTarget && (
+          <div
+            className="mobile-hud-chip font-display"
+            style={{
+              fontSize: '0.64rem',
+              fontWeight: 700,
+              letterSpacing: '0.05em',
+              color: nearbyTarget.color,
+              borderColor: nearbyTarget.color,
+              padding: '0.2rem 0.5rem',
+              whiteSpace: 'nowrap',
+              maxWidth: '46vw',
+              overflow: 'hidden',
+              textOverflow: 'ellipsis',
+            }}
+          >
+            {nearbyTarget.label}
+          </div>
+        )}
 
         {/* Context-sensitive Interact Button ([E] equivalent) */}
         <button
@@ -348,24 +393,23 @@ export const MobileControls: React.FC = () => {
           aria-label="Interact"
           style={{
             pointerEvents: 'auto',
-            width: 68,
-            height: 68,
+            width: actSize,
+            height: actSize,
             borderRadius: '50%',
-            border: `2px solid ${nearbyTarget ? nearbyTarget.color : 'rgba(100,116,139,0.35)'}`,
-            background: nearbyTarget ? `${nearbyTarget.color}38` : 'rgba(6, 16, 34, 0.4)',
+            border: `2px solid ${nearbyTarget ? nearbyTarget.color : 'rgba(100,116,139,0.4)'}`,
+            background: nearbyTarget ? 'rgba(6, 26, 48, 0.9)' : 'rgba(4, 12, 26, 0.62)',
             color: nearbyTarget ? '#fff' : '#64748b',
-            boxShadow: nearbyTarget ? `0 0 22px ${nearbyTarget.color}66` : 'none',
             display: 'flex',
             flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
             fontFamily: 'Orbitron, sans-serif',
-            fontSize: '0.5rem',
+            fontSize: '0.6rem',
             fontWeight: 800,
-            gap: '2px',
+            gap: '1px',
           }}
         >
-          <Hand size={20} />
+          <Hand size={isShortLandscape ? 18 : 20} />
           <span>ACT</span>
         </button>
       </div>

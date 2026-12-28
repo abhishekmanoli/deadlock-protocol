@@ -35,6 +35,7 @@ body,
 #root {
   width: 100vw;
   height: 100vh;
+  height: 100dvh;
   margin: 0;
   padding: 0;
   overflow: hidden;
@@ -47,6 +48,16 @@ body,
 
 .game-hud-text {
   text-shadow: 0 1px 6px rgba(0, 0, 0, 0.92), 0 0 16px rgba(2, 10, 26, 0.85);
+}
+
+/* Crisp, blur-free mobile HUD surface (used ONLY on touch devices; desktop styles unchanged) */
+.mobile-hud-chip {
+  background: rgba(4, 12, 26, 0.88);
+  border: 1px solid rgba(56, 189, 248, 0.34);
+  border-radius: 7px;
+  text-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .game-vignette {
@@ -314,13 +325,25 @@ button {
   -webkit-tap-highlight-color: transparent;
 }
 
-@media (max-width: 768px) {
+@media (pointer: coarse) {
+  .game-hud-text {
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.92);
+  }
+  .hud-panel,
   .hud-panel-solid {
-    max-width: 96vw !important;
-    padding: 0.95rem 1rem !important;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(4, 12, 26, 0.92);
+  }
+}
+
+@media (max-width: 768px), (max-height: 500px) {
+  .hud-panel-solid {
+    max-width: 94vw !important;
+    padding: 0.85rem 0.95rem !important;
   }
   .matrix-table {
-    font-size: 0.66rem;
+    font-size: 0.68rem;
     display: block;
     overflow-x: auto;
     -webkit-overflow-scrolling: touch;

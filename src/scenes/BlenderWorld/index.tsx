@@ -23,19 +23,28 @@ class WorldErrorBoundary extends Component<
   }
 }
 
-const LoadedBlenderEnvironment: React.FC<{ config: EnvironmentConfig }> = ({ config }) => {
+const LoadedBlenderEnvironment: React.FC<{
+  config: EnvironmentConfig;
+  lowPowerLighting: boolean;
+}> = ({ config, lowPowerLighting }) => {
   const { scene } = useGLTF(config.glbUrl);
 
   const cloned = useMemo(() => {
     const copy = scene.clone(true);
+    const matCache = new Map<THREE.Material, THREE.Material>();
+
     copy.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
         obj.receiveShadow = true;
         // Keep real-time shadow casting selective for 8 GB Intel MacBook Air performance
         obj.castShadow = false;
-        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        mats.forEach((m) => {
-          if (!m) return;
+        const originalMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        const nextMats = originalMats.map((orig) => {
+          if (!orig) return orig;
+          if (matCache.has(orig)) return matCache.get(orig)!;
+
+          // Clone material only on low/mobile tier so cached GLTF materials remain intact for desktop presets
+          const m = lowPowerLighting ? orig.clone() : orig;
           const std = m as THREE.MeshStandardMaterial;
           if (std.map) {
             std.map.colorSpace = THREE.SRGBColorSpace;
@@ -43,16 +52,23 @@ const LoadedBlenderEnvironment: React.FC<{ config: EnvironmentConfig }> = ({ con
           if (std.emissiveMap) {
             std.emissiveMap.colorSpace = THREE.SRGBColorSpace;
           }
+          // Clamp excessive Blender emissiveStrength (3.6–4.2) on unshadowed mobile GPUs while keeping screens/LEDs vibrant
+          if (lowPowerLighting && typeof std.emissiveIntensity === 'number' && std.emissiveIntensity > 1.25) {
+            std.emissiveIntensity = 1.25;
+          }
           // Make double-sided for thin glass planes & UI signs
           if (std.transparent || obj.name.includes('UI') || obj.name.includes('Sign') || obj.name.includes('Hazard')) {
             std.side = THREE.DoubleSide;
           }
           std.needsUpdate = true;
+          matCache.set(orig, m);
+          return m;
         });
+        obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
       }
     });
     return copy;
-  }, [scene]);
+  }, [scene, lowPowerLighting]);
 
   useEffect(() => {
     console.info('[BlenderWorld] Mounted environment:', config.id, config.glbUrl);
@@ -143,7 +159,8 @@ const InteractiveTerminalBeacon: React.FC<{
   showLabel: boolean;
   isServer?: boolean;
   pulse?: boolean;
-}> = ({ label, subLabel, color, x, y = 0, z, isNearby, isFinished, hasAlert, showLabel, isServer, pulse }) => {
+  lowPowerLighting?: boolean;
+}> = ({ label, subLabel, color, x, y = 0, z, isNearby, isFinished, hasAlert, showLabel, isServer, pulse, lowPowerLighting = false }) => {
   const ringRef = useRef<THREE.Mesh>(null);
   const coreRef = useRef<THREE.Mesh>(null);
   const displayColor = hasAlert ? '#fbbf24' : isFinished ? '#10b981' : color;
@@ -181,7 +198,7 @@ const InteractiveTerminalBeacon: React.FC<{
       {/* Floating diamond beacon */}
       <mesh ref={coreRef} position={[0, 1.68, 0]}>
         <octahedronGeometry args={[isServer ? 0.24 : 0.18, 0]} />
-        <meshStandardMaterial color={displayColor} emissive={displayColor} emissiveIntensity={1.6} />
+        <meshStandardMaterial color={displayColor} emissive={displayColor} emissiveIntensity={lowPowerLighting ? 1.05 : 1.6} />
       </mesh>
 
       {/* Alert beam column for pending resource requests */}
@@ -366,6 +383,7 @@ interface BlenderWorldProps {
   energyTransfers: EnergyTransfer[];
   showLabels: boolean;
   useHdri: boolean;
+  lowPowerLighting?: boolean;
   waypointTarget?: { x: number; z: number; color: string } | null;
   playerX?: number;
   playerZ?: number;
@@ -382,6 +400,7 @@ export const BlenderWorld: React.FC<BlenderWorldProps> = ({
   energyTransfers,
   showLabels,
   useHdri,
+  lowPowerLighting = false,
   waypointTarget,
   playerX = 0,
   playerZ = 0,
@@ -403,7 +422,11 @@ export const BlenderWorld: React.FC<BlenderWorldProps> = ({
       {/* Actual Blender 4.5 LTS Exported GLB Architecture */}
       <WorldErrorBoundary>
         <Suspense fallback={null}>
-          <LoadedBlenderEnvironment key={config.glbUrl} config={config} />
+          <LoadedBlenderEnvironment
+            key={`${config.glbUrl}:${lowPowerLighting ? 'low' : 'std'}`}
+            config={config}
+            lowPowerLighting={lowPowerLighting}
+          />
         </Suspense>
       </WorldErrorBoundary>
 
@@ -432,6 +455,7 @@ export const BlenderWorld: React.FC<BlenderWorldProps> = ({
             showLabel={showLabels}
             isServer
             pulse={isPulse}
+            lowPowerLighting={lowPowerLighting}
           />
         );
       })}
@@ -446,6 +470,7 @@ export const BlenderWorld: React.FC<BlenderWorldProps> = ({
         z={config.briefingCoords.z}
         isNearby={nearbyId === 'briefing-terminal'}
         showLabel={showLabels}
+        lowPowerLighting={lowPowerLighting}
       />
       <InteractiveTerminalBeacon
         label="BANKER LAB"
@@ -456,6 +481,7 @@ export const BlenderWorld: React.FC<BlenderWorldProps> = ({
         z={config.resourceCoords.z}
         isNearby={nearbyId === 'resource-monitor'}
         showLabel={showLabels}
+        lowPowerLighting={lowPowerLighting}
       />
       <InteractiveTerminalBeacon
         label="ACADEMIC"
@@ -466,6 +492,7 @@ export const BlenderWorld: React.FC<BlenderWorldProps> = ({
         z={config.securityCoords.z}
         isNearby={nearbyId === 'security-console'}
         showLabel={showLabels}
+        lowPowerLighting={lowPowerLighting}
       />
 
       {/* Physical Airlock Doorway Portals connecting the 4 Blender sectors */}

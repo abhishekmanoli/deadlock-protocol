@@ -40,6 +40,15 @@ class CanvasErrorBoundary extends Component<
   }
 }
 
+// Keeps renderer toneMappingExposure synced cleanly when switching environments or graphics tiers
+const ToneMappingSync: React.FC<{ exposure: number }> = ({ exposure }) => {
+  const { gl } = useThree();
+  useEffect(() => {
+    gl.toneMappingExposure = exposure;
+  }, [gl, exposure]);
+  return null;
+};
+
 // Smooth architectural orbit during Title/Intro screen showcasing the real Blender environment
 const IntroCameraOrbit: React.FC = () => {
   const { camera } = useThree();
@@ -124,8 +133,18 @@ export const CyberCommandCenter: React.FC = () => {
   const helpLevel = useGameStore((s) => s.helpLevel);
 
   const gfx = GRAPHICS_PRESETS[graphicsTier];
+  const isLowTier = graphicsTier === 'low';
   const envConfig = ENVIRONMENTS[activeEnvironmentId];
   const envLight = envConfig.lighting;
+
+  // Mobile/low-tier lighting calibration prevents whiteout on unshadowed non-HDRI scenes.
+  // Desktop balanced/high presets remain 100% untouched (multiplier = 1.0).
+  const ambientIntensity = isLowTier ? envLight.ambientIntensity * 0.52 : envLight.ambientIntensity;
+  const hemiIntensity = isLowTier ? envLight.hemiIntensity * 0.5 : envLight.hemiIntensity;
+  const keyIntensity = isLowTier ? envLight.keyIntensity * 0.72 : envLight.keyIntensity;
+  const rimIntensity = isLowTier ? 0.35 : 0.7;
+  const accentIntensity = isLowTier ? envLight.accentIntensity * 0.45 : envLight.accentIntensity;
+  const exposure = isLowTier ? Number((envLight.exposure * 0.78).toFixed(2)) : envLight.exposure;
 
   useEffect(() => {
     setWebglOk(isWebGLAvailable());
@@ -182,27 +201,28 @@ export const CyberCommandCenter: React.FC = () => {
           gl={{
             antialias: graphicsTier !== 'low',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: envLight.exposure,
+            toneMappingExposure: exposure,
           }}
         >
+          <ToneMappingSync exposure={exposure} />
           <color attach="background" args={[envLight.bgColor]} />
           <fog attach="fog" args={[envLight.fogColor, envLight.fogNear, envLight.fogFar]} />
 
-          {/* Architectural Environment Lighting (bright, clear foreground/midground/background) */}
-          <ambientLight intensity={envLight.ambientIntensity} color={envLight.ambientColor} />
+          {/* Architectural Environment Lighting (calibrated on low/mobile; unchanged on desktop balanced/high) */}
+          <ambientLight intensity={ambientIntensity} color={envLight.ambientColor} />
           <hemisphereLight
-            args={[envLight.hemiSky, envLight.hemiGround, envLight.hemiIntensity]}
+            args={[envLight.hemiSky, envLight.hemiGround, hemiIntensity]}
           />
           <directionalLight
             position={[7, 14, 9]}
-            intensity={envLight.keyIntensity}
+            intensity={keyIntensity}
             color={envLight.keyColor}
             castShadow={gfx.shadowsEnabled}
             shadow-mapSize-width={gfx.shadowMapSize}
             shadow-mapSize-height={gfx.shadowMapSize}
           />
-          <directionalLight position={[-8, 9, -6]} intensity={0.7} color={envLight.accentColor} />
-          <pointLight position={[0, 5.2, 0]} color={envLight.accentColor} intensity={envLight.accentIntensity} distance={22} />
+          <directionalLight position={[-8, 9, -6]} intensity={rimIntensity} color={envLight.accentColor} />
+          <pointLight position={[0, 5.2, 0]} color={envLight.accentColor} intensity={accentIntensity} distance={22} />
 
           {/* Playable Mixamo 3D Character (ALEX.fbx) + Idle / Walk / Run AnimationMixer */}
           <PlayerCharacter
@@ -216,6 +236,7 @@ export const CyberCommandCenter: React.FC = () => {
             ]}
             rotationY={Math.PI}
             targetHeight={1.85}
+            lowPowerLighting={isLowTier}
           />
 
           {screen === 'INTRO' ? (
@@ -241,6 +262,7 @@ export const CyberCommandCenter: React.FC = () => {
             energyTransfers={energyTransfers}
             showLabels={showWorldLabels}
             useHdri={graphicsTier !== 'low'}
+            lowPowerLighting={isLowTier}
             waypointTarget={
               guidance?.target
                 ? { x: guidance.target.x, z: guidance.target.z, color: guidance.target.color }
