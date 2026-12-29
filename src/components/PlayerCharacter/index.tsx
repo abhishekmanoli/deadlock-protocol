@@ -221,8 +221,8 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
                   normalMap: typedMat.normalMap ?? null,
                   normalScale: new THREE.Vector2(0.65, 0.65),
                   color: new THREE.Color('#ffffff'),
-                  roughness: 0.62,
-                  metalness: 0.08,
+                  roughness: 0.56,
+                  metalness: 0.1,
                   transparent: typedMat.transparent,
                   opacity: typedMat.opacity ?? 1,
                   depthWrite: typedMat.depthWrite,
@@ -386,9 +386,9 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
           (Remember Alex spawns with rotationY = PI, so local -Z faces the third-person camera!) */}
       {lowPowerLighting ? (
         <>
-          <pointLight position={[1.05, 1.95, -1.85]} color="#f2f6fa" intensity={3.15} distance={5.6} decay={1.4} />
-          <pointLight position={[-1.25, 2.05, 1.45]} color="#f5f7fa" intensity={2.75} distance={5.6} decay={1.4} />
-          <pointLight position={[1.15, 1.75, 1.35]} color="#7dd3fc" intensity={1.35} distance={4.8} decay={1.5} />
+          <pointLight position={[1.05, 1.95, -1.85]} color="#f2f6fa" intensity={4.1} distance={6.0} decay={1.35} />
+          <pointLight position={[-1.25, 2.05, 1.45]} color="#f5f7fa" intensity={3.45} distance={6.0} decay={1.35} />
+          <pointLight position={[1.15, 1.75, 1.35]} color="#7dd3fc" intensity={1.95} distance={5.2} decay={1.45} />
         </>
       ) : (
         <>

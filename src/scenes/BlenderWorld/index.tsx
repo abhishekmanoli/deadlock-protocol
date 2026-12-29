@@ -84,14 +84,7 @@ function buildBatchedEnvironment(
       if (typeof std.roughness === 'number' && !std.transparent && std.roughness < 0.42) {
         std.roughness = 0.42;
       }
-      if (
-        std.color &&
-        !isScreen &&
-        !/light/i.test(matName) &&
-        Math.max(std.color.r, std.color.g, std.color.b) > 0.65
-      ) {
-        std.color.multiplyScalar(0.8);
-      }
+      // Keep base wall/floor albedo close to desktop (emissive caps above prevent whiteout on Android).
     }
 
     if (std.transparent || /ui|sign|hazard/i.test(objName)) {

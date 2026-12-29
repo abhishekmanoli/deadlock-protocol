@@ -49,6 +49,8 @@ export const MobileControls: React.FC = () => {
   const joyOrigin = useRef({ x: 0, y: 0 });
   const camPointerId = useRef<number | null>(null);
   const camLast = useRef({ x: 0, y: 0 });
+  const camOrigin = useRef({ x: 0, y: 0 });
+  const camDragging = useRef(false);
 
   const canControl =
     caps.hasTouch &&
@@ -128,13 +130,23 @@ export const MobileControls: React.FC = () => {
 
   const onCamDown = (e: React.PointerEvent<HTMLDivElement>) => {
     if (camPointerId.current !== null) return;
+    e.stopPropagation();
     camPointerId.current = e.pointerId;
+    camDragging.current = false;
     e.currentTarget.setPointerCapture(e.pointerId);
+    camOrigin.current = { x: e.clientX, y: e.clientY };
     camLast.current = { x: e.clientX, y: e.clientY };
   };
 
   const onCamMove = (e: React.PointerEvent<HTMLDivElement>) => {
     if (camPointerId.current !== e.pointerId) return;
+    // Ignore tiny tap jitter (< 4px) so accidental taps never rotate the initial desktop-matched camera view
+    if (!camDragging.current) {
+      if (Math.hypot(e.clientX - camOrigin.current.x, e.clientY - camOrigin.current.y) < 4) return;
+      camDragging.current = true;
+      camLast.current = { x: e.clientX, y: e.clientY };
+      return;
+    }
     mobileInput.lookDeltaX += e.clientX - camLast.current.x;
     mobileInput.lookDeltaY += e.clientY - camLast.current.y;
     camLast.current = { x: e.clientX, y: e.clientY };
@@ -143,6 +155,7 @@ export const MobileControls: React.FC = () => {
   const onCamUp = (e: React.PointerEvent<HTMLDivElement>) => {
     if (camPointerId.current !== e.pointerId) return;
     camPointerId.current = null;
+    camDragging.current = false;
   };
 
   return (

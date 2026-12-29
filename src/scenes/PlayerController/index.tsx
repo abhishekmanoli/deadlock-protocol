@@ -86,8 +86,20 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
       characterRef.current.rotation.set(0, characterYawRef.current, 0);
     }
 
-    const camDist = cfg.defaultCamDistance ?? CAMERA_DISTANCE;
-    const shoulder = cfg.shoulderOffset ?? 0.32;
+    if (camera instanceof THREE.PerspectiveCamera) {
+      const narrowBoost = camera.aspect < 1.15 ? 10 : 0;
+      camera.fov = 62 + narrowBoost;
+      camera.updateProjectionMatrix();
+    }
+
+    // Clear any stale touch-drag deltas so mobile always opens facing straight ahead like desktop
+    mobileInput.lookDeltaX = 0;
+    mobileInput.lookDeltaY = 0;
+
+    const baseCamDist = cfg.defaultCamDistance ?? CAMERA_DISTANCE;
+    const aspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : 1.6;
+    const camDist = aspect < 1.0 ? Math.min(6.4, baseCamDist * (1.0 / Math.max(0.68, aspect))) : baseCamDist;
+    const shoulder = aspect < 1.0 ? (cfg.shoulderOffset ?? 0.32) * 0.45 : (cfg.shoulderOffset ?? 0.32);
     const horizDist = Math.cos(cameraPitchRef.current) * camDist;
     const cb = cfg.camBounds ?? {
       minX: cfg.bounds.minX - 0.5,
@@ -97,11 +109,11 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
     };
     const camX = Math.max(cb.minX, Math.min(cb.maxX, cfg.spawn.x + Math.sin(cameraYawRef.current) * horizDist + Math.cos(cameraYawRef.current) * shoulder));
     const camZ = Math.max(cb.minZ, Math.min(cb.maxZ, cfg.spawn.z + Math.cos(cameraYawRef.current) * horizDist - Math.sin(cameraYawRef.current) * shoulder));
-    const camY = Math.max(1.3, Math.min(cfg.camMaxY ?? 4.8, CAMERA_LOOK_HEIGHT + 0.45 + Math.sin(cameraPitchRef.current) * camDist));
+    const camY = Math.max(1.18, Math.min(cfg.camMaxY ?? 4.8, spawnY + CAMERA_LOOK_HEIGHT + 0.45 + Math.sin(cameraPitchRef.current) * camDist));
     camera.position.set(camX, camY, camZ);
     camera.lookAt(
       cfg.spawn.x - Math.sin(cameraYawRef.current) * 2.2 + Math.cos(cameraYawRef.current) * (shoulder * 0.4),
-      CAMERA_LOOK_HEIGHT + 0.08,
+      spawnY + CAMERA_LOOK_HEIGHT + 0.08 - Math.sin(cameraPitchRef.current) * 0.55,
       cfg.spawn.z - Math.cos(cameraYawRef.current) * 2.2 - Math.sin(cameraYawRef.current) * (shoulder * 0.4),
     );
   }, [activeEnvironmentId, camera, characterRef]);
@@ -213,6 +225,8 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
     };
 
     const onMouseMove = (e: MouseEvent) => {
+      // Prevent synthetic mouse events from touch devices double-rotating alongside MobileControls drag surface
+      if (mobileInput.active || window.matchMedia?.('(pointer: coarse)').matches) return;
       const state = useGameStore.getState();
       if (
         state.screen !== 'PLAYING' ||
@@ -244,6 +258,7 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
 
     const onMouseDown = (e: MouseEvent) => {
       if (e.button !== 0) return;
+      if (mobileInput.active || window.matchMedia?.('(pointer: coarse)').matches) return;
       const state = useGameStore.getState();
       if (
         state.screen !== 'PLAYING' ||
@@ -471,11 +486,14 @@ export const PlayerController: React.FC<PlayerControllerProps> = ({
       characterRef.current.scale.y += (targetScaleY - characterRef.current.scale.y) * 0.18;
     }
 
-    // True AAA third-person over-the-shoulder follow camera: full body head-to-feet + deep forward view
+    // True AAA third-person over-the-shoulder follow camera: matches laptop 1:1 on desktop & mobile landscape;
+    // gently pulls back on narrow portrait screens so the central dais & pedestals remain visible.
     const lookHeight = posRef.current.y + (crouching ? 0.96 : CAMERA_LOOK_HEIGHT);
     const camPitch = cameraPitchRef.current;
-    const camDist = env.defaultCamDistance ?? CAMERA_DISTANCE;
-    const shoulder = env.shoulderOffset ?? 0.32;
+    const baseCamDist = env.defaultCamDistance ?? CAMERA_DISTANCE;
+    const aspect = camera instanceof THREE.PerspectiveCamera ? camera.aspect : 1.6;
+    const camDist = aspect < 1.0 ? Math.min(6.4, baseCamDist * (1.0 / Math.max(0.68, aspect))) : baseCamDist;
+    const shoulder = aspect < 1.0 ? (env.shoulderOffset ?? 0.32) * 0.45 : (env.shoulderOffset ?? 0.32);
     const horizDist = Math.cos(camPitch) * camDist;
     const cb = env.camBounds ?? {
       minX: env.bounds.minX - 0.5,

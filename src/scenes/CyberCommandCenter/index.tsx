@@ -153,14 +153,14 @@ export const CyberCommandCenter: React.FC = () => {
   const envConfig = ENVIRONMENTS[activeEnvironmentId];
   const envLight = envConfig.lighting;
 
-  // Mobile/low-tier lighting calibration prevents whiteout while lifting dark walls & character contrast
-  // across ALL 4 rooms (Ch.1–5). Desktop balanced/high presets remain 100% untouched (multiplier = 1.0).
-  const ambientIntensity = isLowTier ? envLight.ambientIntensity * 0.72 : envLight.ambientIntensity;
-  const hemiIntensity = isLowTier ? envLight.hemiIntensity * 0.68 : envLight.hemiIntensity;
-  const keyIntensity = isLowTier ? envLight.keyIntensity * 0.78 : envLight.keyIntensity;
-  const rimIntensity = isLowTier ? 0.48 : 0.7;
-  const accentIntensity = isLowTier ? envLight.accentIntensity * 0.42 : envLight.accentIntensity;
-  const exposure = isLowTier ? Number((envLight.exposure * 0.88).toFixed(2)) : envLight.exposure;
+  // Mobile/low-tier lighting balanced closely to the desktop HDRI look while preventing emissive whiteout
+  // (emissive caps live inside BlenderWorld). Desktop balanced/high presets stay 100% untouched (1.0x).
+  const ambientIntensity = isLowTier ? envLight.ambientIntensity * 0.96 : envLight.ambientIntensity;
+  const hemiIntensity = isLowTier ? envLight.hemiIntensity * 0.94 : envLight.hemiIntensity;
+  const keyIntensity = isLowTier ? envLight.keyIntensity * 1.02 : envLight.keyIntensity;
+  const rimIntensity = isLowTier ? 0.68 : 0.7;
+  const accentIntensity = isLowTier ? envLight.accentIntensity * 0.74 : envLight.accentIntensity;
+  const exposure = isLowTier ? Number((envLight.exposure * 0.96).toFixed(2)) : envLight.exposure;
   const canvasDpr: [number, number] = isMobileDevice ? [1, 1.25] : gfx.dpr;
   const shadowsEnabled = isMobileDevice ? false : gfx.shadowsEnabled;
   const useHdri = !isMobileDevice && effectiveTier !== 'low';
