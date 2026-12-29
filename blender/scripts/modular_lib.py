@@ -163,6 +163,7 @@ def export_environment_glb(output_path: str, blend_path: str):
         export_texcoords=True,
         export_normals=True,
         export_materials="EXPORT",
+        export_image_format="AUTO",
         export_lights=False,
         export_cameras=False,
     )

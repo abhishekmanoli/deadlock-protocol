@@ -1,4 +1,4 @@
-import React, { Component, ErrorInfo, ReactNode, useEffect, useRef, useState } from 'react';
+import React, { Component, ErrorInfo, lazy, ReactNode, Suspense, useEffect, useRef, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
 import { BlenderWorld } from '../BlenderWorld';
@@ -6,6 +6,12 @@ import { PlayerController } from '../PlayerController';
 import { PlayerCharacter } from '../../components/PlayerCharacter';
 import { GRAPHICS_PRESETS } from '../graphicsConfig';
 import { ENVIRONMENTS } from '../environmentRegistry';
+import { PostEffects } from '../PostEffects';
+
+const isDevBuild = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+const DevPerfMonitor = isDevBuild
+  ? lazy(() => import('r3f-perf').then((m) => ({ default: m.Perf })))
+  : null;
 import type { CharacterAnimationState } from '../../components/PlayerCharacter/animationController';
 import { getProcessMeta } from '../../algorithms/bankersAlgorithm';
 import { useGameStore } from '../../game/store';
@@ -158,6 +164,10 @@ export const CyberCommandCenter: React.FC = () => {
   const canvasDpr: [number, number] = isMobileDevice ? [1, 1.25] : gfx.dpr;
   const shadowsEnabled = isMobileDevice ? false : gfx.shadowsEnabled;
   const useHdri = !isMobileDevice && effectiveTier !== 'low';
+  const showPerfMonitor =
+    Boolean(DevPerfMonitor) &&
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).has('perf');
   const glCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
@@ -294,21 +304,44 @@ export const CyberCommandCenter: React.FC = () => {
           <color attach="background" args={[envLight.bgColor]} />
           <fog attach="fog" args={[envLight.fogColor, envLight.fogNear, envLight.fogFar]} />
 
-          {/* Architectural Environment Lighting (calibrated on low/mobile; unchanged on desktop balanced/high) */}
+          {/* Architectural Environment Lighting (calibrated per room; mobile whiteout fixes preserved) */}
           <ambientLight intensity={ambientIntensity} color={envLight.ambientColor} />
           <hemisphereLight
             args={[envLight.hemiSky, envLight.hemiGround, hemiIntensity]}
           />
           <directionalLight
-            position={[7, 14, 9]}
+            position={envLight.keyPosition ?? [7, 14, 9]}
             intensity={keyIntensity}
             color={envLight.keyColor}
             castShadow={shadowsEnabled}
             shadow-mapSize-width={gfx.shadowMapSize}
             shadow-mapSize-height={gfx.shadowMapSize}
+            shadow-camera-left={-13}
+            shadow-camera-right={13}
+            shadow-camera-top={13}
+            shadow-camera-bottom={-13}
+            shadow-camera-near={2}
+            shadow-camera-far={38}
+            shadow-bias={-0.0004}
+            shadow-normalBias={0.035}
+            shadow-radius={3}
           />
-          <directionalLight position={[-8, 9, -6]} intensity={rimIntensity} color={envLight.accentColor} />
-          <pointLight position={[0, 5.2, 0]} color={envLight.accentColor} intensity={accentIntensity} distance={22} />
+          <directionalLight
+            position={envLight.rimPosition ?? [-8, 9, -6]}
+            intensity={rimIntensity}
+            color={envLight.rimColor ?? envLight.accentColor}
+          />
+          <pointLight position={[0, 5.2, 0]} color={envLight.accentColor} intensity={accentIntensity} distance={22} decay={1.6} />
+          {/* Secondary atmospheric color-contrast fill (desktop balanced/high only to keep mobile GPU lean) */}
+          {!isLowTier && envLight.secondaryAccentColor && envLight.secondaryAccentIntensity ? (
+            <pointLight
+              position={[0, 2.8, -5.8]}
+              color={envLight.secondaryAccentColor}
+              intensity={envLight.secondaryAccentIntensity}
+              distance={18}
+              decay={1.8}
+            />
+          ) : null}
 
           {/* Playable Mixamo 3D Character (ALEX.fbx) + Idle / Walk / Run AnimationMixer */}
           <PlayerCharacter
@@ -359,6 +392,16 @@ export const CyberCommandCenter: React.FC = () => {
             playerX={playerX}
             playerZ={playerZ}
           />
+
+          {/* Tier-adaptive post-processing (desktop balanced/high only; null on low/mobile) */}
+          <PostEffects tier={effectiveTier} disabled={isMobileDevice} />
+
+          {/* Optional dev-only live profiler (?perf=1 in dev mode; zero production UI) */}
+          {showPerfMonitor && DevPerfMonitor && (
+            <Suspense fallback={null}>
+              <DevPerfMonitor position="bottom-left" />
+            </Suspense>
+          )}
         </Canvas>
       </div>
     </CanvasErrorBoundary>

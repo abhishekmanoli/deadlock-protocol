@@ -50,29 +50,63 @@ def build_operations_centre():
     arch = get_col("Architecture", root)
     furn = get_col("Workstations", root)
 
-    # Bright multi-tier architectural floor (18m x 18m)
-    cyl("Ops_Floor_Base", 10.6, 0.3, (0, 0, -0.15), mats["floor_light_tile"], arch, verts=24)
-    cyl("Ops_Floor_InnerDais", 3.6, 0.14, (0, 0, 0.07), mats["ceramic_white"], arch, verts=24)
+    # Bright multi-tier architectural floor (18m x 18m) with radial expansion seams
+    cyl("Ops_Floor_Base", 10.6, 0.3, (0, 0, -0.15), mats["floor_light_tile"], arch, verts=32)
+    cyl("Ops_Floor_InnerDais", 3.6, 0.14, (0, 0, 0.07), mats["ceramic_white"], arch, verts=32)
     torus("Ops_Floor_CyanRing", 3.7, 0.06, (0, 0, 0.08), mats["emissive_cyan"], arch, major_seg=48)
     torus("Ops_Floor_OuterTrim", 8.8, 0.08, (0, 0, 0.04), mats["brushed_alu"], arch, major_seg=48)
+    torus("Ops_Floor_MidTrim", 6.2, 0.035, (0, 0, 0.015), mats["graphite"], arch, major_seg=48)
+    for si in range(8):
+        sa = (si / 8) * math.pi * 2
+        box(
+            f"Ops_FloorSeam_{si}",
+            (4.8, 0.04, 0.014),
+            (math.cos(sa) * 6.3, math.sin(sa) * 6.3, 0.008),
+            mats["graphite"],
+            arch,
+            rot=(0, 0, sa),
+        )
 
-    # Outer bright ceramic & brushed-steel rotunda walls (12-sided, dramatic depth + tall glass bays)
+    # Outer bright ceramic & brushed-steel rotunda walls (12-sided, panel seams, skirting & tall glass bays)
     for i in range(12):
         ang = (i / 12) * math.pi * 2
         wx, wy = math.cos(ang) * 11.4, math.sin(ang) * 11.4
         rot_z = ang + math.pi * 0.5
-        # Leave clean recessed bays on East/West for architectural depth & light variety
         if i in (0, 6):
             box(f"Ops_WallLow_{i}", (5.8, 0.32, 1.3), (wx, wy, 0.65), mats["ceramic_white"], arch, bevel=0.03, rot=(0, 0, rot_z))
             box(f"Ops_Window_{i}", (5.4, 0.08, 6.2), (wx, wy, 4.4), mats["glass_blue"], arch, rot=(0, 0, rot_z))
             box(f"Ops_WallTop_{i}", (5.8, 0.36, 1.2), (wx, wy, 8.1), mats["slate_steel"], arch, rot=(0, 0, rot_z))
+            # Architectural window mullions
+            for mx in (-1.75, 0.0, 1.75):
+                ox = wx - math.sin(ang) * mx
+                oy = wy + math.cos(ang) * mx
+                box(f"Ops_Mullion_{i}_{mx}", (0.1, 0.14, 6.2), (ox, oy, 4.4), mats["graphite"], arch, rot=(0, 0, rot_z))
         else:
             box(f"Ops_Wall_{i}", (5.8, 0.34, 8.6), (wx, wy, 4.3), mats["ceramic_white"] if i % 2 == 0 else mats["slate_steel"], arch, bevel=0.04, rot=(0, 0, rot_z))
+            # Recessed horizontal panel seam & baseboard skirting
+            box(f"Ops_WallSkirt_{i}", (5.7, 0.42, 0.28), (wx, wy, 0.14), mats["graphite"], arch, rot=(0, 0, rot_z))
+            box(f"Ops_WallSeamH_{i}", (5.65, 0.39, 0.08), (wx, wy, 3.1), mats["brushed_alu"], arch, rot=(0, 0, rot_z))
+            box(f"Ops_WallVent_{i}", (2.2, 0.4, 0.45), (wx, wy, 5.45), mats["graphite"], arch, rot=(0, 0, rot_z))
         # Tall slender structural rib between walls
         pa = ang + math.pi / 12
         px, py = math.cos(pa) * 11.0, math.sin(pa) * 11.0
         box(f"Ops_Pillar_{i}", (0.58, 0.62, 8.8), (px, py, 4.4), mats["graphite"], arch, bevel=0.03, rot=(0, 0, pa + math.pi * 0.5))
         box(f"Ops_PillarLED_{i}", (0.07, 0.05, 7.2), (px * 0.96, py * 0.96, 4.2), mats["emissive_cyan" if i % 2 == 0 else "emissive_blue"], arch, rot=(0, 0, pa + math.pi * 0.5))
+        # Overhead skylight structural spoke connecting pillar to ceiling light halo
+        box(
+            f"Ops_CeilingSpoke_{i}",
+            (3.9, 0.24, 0.32),
+            (math.cos(pa) * 8.9, math.sin(pa) * 8.9, 8.55),
+            mats["brushed_alu"],
+            arch,
+            rot=(0, 0, pa),
+        )
+
+    # Perimeter server cabinets nestled against outer wall bays (outside collision radius!)
+    for idx, deg in enumerate((65, 115, 200, 340)):
+        rad = math.radians(deg)
+        sx, sy = math.cos(rad) * 10.45, math.sin(rad) * 10.45
+        server_tower(f"Ops_PerimRack_{idx}", (sx, sy, 0.0), rad + math.pi * 0.5, mats, furn, "emissive_cyan" if idx % 2 == 0 else "emissive_blue", height=2.9)
 
     # Heroic panoramic focal wall on North arc (3 wide architectural displays, NOT repetitive wallpaper)
     for idx, deg in enumerate((-24, 0, 24)):
@@ -131,11 +165,13 @@ def build_server_cathedral():
     arch = get_col("Architecture", root)
     racks = get_col("ServerTowers", root)
 
-    # Grand nave floor (18m x 22m)
+    # Grand nave floor (18m x 22m) with segmented central aisle seams
     box("Cath_Floor_Main", (18.0, 22.0, 0.24), (0, 0, -0.12), mats["concrete"], arch, uv_scale=3.0)
-    box("Cath_Aisle_Center", (5.6, 21.4, 0.06), (0, 0, 0.01), mats["floor_light_tile"], arch, bevel=0.015)
+    box("Cath_Aisle_Center", (5.6, 21.4, 0.06), (0, 0, 0.01), mats["floor_light_tile"], arch, bevel=0.015, uv_scale=2.5)
     for sx in (-2.9, 2.9):
         box(f"Cath_AisleGlow_{sx}", (0.12, 21.0, 0.025), (sx, 0, 0.03), mats["emissive_cyan"], arch)
+    for sy in (-8.4, -5.6, -2.8, 0.0, 2.8, 5.6, 8.4):
+        box(f"Cath_AisleSeam_{sy}", (5.5, 0.08, 0.015), (0, sy, 0.038), mats["graphite"], arch)
 
     # Outer cathedral walls with brushed-aluminium pilasters
     for sx in (-8.8, 8.8):
@@ -167,12 +203,14 @@ def build_server_cathedral():
         box(f"Cath_Mezz_{sx}", (2.4, 21.0, 0.22), (sx, 0, 4.6), mats["brushed_alu"], arch)
         glass_railing(f"Cath_MezzRail_{sx}", 20.6, (sx * 0.84, 0, 4.7), math.pi * 0.5, mats, arch)
 
-    # Overhead laddered cable trays + HVAC ventilation ducts
+    # Overhead laddered cable trays + HVAC ventilation ducts with flange collars
     for sx in (-4.8, 4.8):
         box(f"Cath_CableTray_{sx}", (0.85, 20.8, 0.14), (sx, 0, 5.15), mats["brushed_alu"], arch)
         box(f"Cath_CableBundle_{sx}", (0.45, 20.4, 0.12), (sx, 0, 5.26), mats["rubber_cable"], arch)
     for sx in (-1.9, 1.9):
         cyl(f"Cath_HVAC_{sx}", 0.42, 21.0, (sx, 0, 6.75), mats["brushed_alu"], arch, verts=12, rot=(math.pi * 0.5, 0, 0))
+        for fy in (-7.5, -2.5, 2.5, 7.5):
+            torus(f"Cath_HVACCollar_{sx}_{fy}", 0.45, 0.045, (sx, fy, 6.75), mats["graphite"], arch, major_seg=18, minor_seg=6, rot=(math.pi * 0.5, 0, 0))
 
     # High ceiling deck
     box("Cath_Ceiling", (18.2, 22.4, 0.35), (0, 0, 8.55), mats["graphite"], arch)
@@ -198,14 +236,20 @@ def build_industrial_power_complex():
     for sx in (-2.35, 2.35):
         sign_plane(f"Pwr_Hazard_{sx}", 16.5, 0.24, (sx, 0, 0.03), (0, 0, math.pi * 0.5), mats["hazard"], arch)
 
-    # Rugged painted steel walls + corner buttresses
+    # Rugged painted steel walls + vertical structural pilasters & horizontal ribbing
     for i, (wx, wy, w, d) in enumerate([
         (0, 9.1, 18.6, 0.45),
         (0, -9.1, 18.6, 0.45),
         (-9.1, 0, 0.45, 18.6),
         (9.1, 0, 0.45, 18.6),
     ]):
-        box(f"Pwr_Wall_{i}", (w, d, 7.6), (wx, wy, 3.8), mats["painted_industrial"], arch)
+        box(f"Pwr_Wall_{i}", (w, d, 7.6), (wx, wy, 3.8), mats["painted_industrial"], arch, uv_scale=2.2)
+    for px in (-6.0, 0.0, 6.0):
+        box(f"Pwr_Pilaster_N_{px}", (0.48, 0.58, 7.6), (px, 8.82, 3.8), mats["graphite"], arch)
+        box(f"Pwr_Pilaster_S_{px}", (0.48, 0.58, 7.6), (px, -8.82, 3.8), mats["graphite"], arch)
+    for py in (-5.0, 0.0, 5.0):
+        box(f"Pwr_Pilaster_W_{py}", (0.58, 0.48, 7.6), (-8.82, py, 3.8), mats["graphite"], arch)
+        box(f"Pwr_Pilaster_E_{py}", (0.58, 0.48, 7.6), (8.82, py, 3.8), mats["graphite"], arch)
 
     # 2 Massive Horizontal Turbine-Generators (left & right bays)
     for side, sx in (("L", -5.4), ("R", 5.4)):
@@ -227,11 +271,13 @@ def build_industrial_power_complex():
             cyl(f"Pwr_Cap_{ti}_{bi}", 0.16, 0.12, (tx + bi, 6.8, 3.0), mats["pipe_copper"], mach, verts=10)
         sign_plane(f"Pwr_WarnSign_{ti}", 1.25, 0.32, (tx, 6.02, 1.55), (math.pi * 0.5, 0, 0), mats["sign_power"], mach)
 
-    # Thick overhead coolant (blue) & steam (copper) pipes
+    # Thick overhead coolant (blue) & steam (copper) pipes with steel flange collars
     for pi, px in enumerate((-6.8, -3.2, 3.2, 6.8)):
         mat_p = mats["pipe_blue"] if pi % 2 == 0 else mats["pipe_copper"]
-        cyl(f"Pwr_Pipe_{pi}", 0.26, 17.6, (px, 0, 5.2), mat_p, arch, verts=12, rot=(math.pi * 0.5, 0, 0))
-    cyl("Pwr_CrossPipe", 0.3, 17.4, (0, 5.2, 4.4), mats["pipe_blue"], arch, verts=12, rot=(0, math.pi * 0.5, 0))
+        cyl(f"Pwr_Pipe_{pi}", 0.26, 17.6, (px, 0, 5.2), mat_p, arch, verts=14, rot=(math.pi * 0.5, 0, 0))
+        for fy in (-6.0, -1.5, 3.0, 7.0):
+            torus(f"Pwr_PipeFlange_{pi}_{fy}", 0.3, 0.04, (px, fy, 5.2), mats["graphite"], arch, major_seg=18, minor_seg=6, rot=(math.pi * 0.5, 0, 0))
+    cyl("Pwr_CrossPipe", 0.3, 17.4, (0, 5.2, 4.4), mats["pipe_blue"], arch, verts=14, rot=(0, math.pi * 0.5, 0))
 
     # Overhead gantry crane I-beam (painted industrial amber!)
     box("Pwr_CraneBeam", (17.6, 0.55, 0.65), (0, -1.5, 6.15), mats["turbine_yellow"], arch, bevel=0.02)
@@ -269,18 +315,23 @@ def build_neural_core_chamber():
     torus("Core_Floor_RingCyan", 7.45, 0.07, (0, 0, 0.1), mats["emissive_cyan"], arch, major_seg=48)
     torus("Core_Floor_RingPurple", 4.6, 0.06, (0, 0, 0.12), mats["emissive_purple"], arch, major_seg=48)
 
-    # Outer luminous sanctuary rotunda wall (16-sided with vertical glass window bays)
+    # Outer luminous sanctuary rotunda wall (16-sided with vertical fins & radial bridge ribs)
     for i in range(16):
         ang = (i / 16) * math.pi * 2
         wx, wy = math.cos(ang) * 10.3, math.sin(ang) * 10.3
         rot_z = ang + math.pi * 0.5
         box(f"Core_Wall_{i}", (4.1, 0.36, 9.2), (wx, wy, 4.6), mats["graphite"] if i % 2 == 0 else mats["ceramic_white"], arch, bevel=0.04, rot=(0, 0, rot_z))
-        # Sweeping radial energy conduit pillar leaning inward toward quantum core ceiling crown
-        # Place on odd indices so cardinal sightlines (N/S/E/W) stay 100% open for camera framing!
+        box(f"Core_WallSkirt_{i}", (4.05, 0.44, 0.32), (wx, wy, 0.16), mats["slate_steel"], arch, rot=(0, 0, rot_z))
+        box(f"Core_WallSeam_{i}", (4.05, 0.42, 0.1), (wx, wy, 4.4), mats["brushed_alu"], arch, rot=(0, 0, rot_z))
         px, py = math.cos(ang) * 9.2, math.sin(ang) * 9.2
         if i % 2 == 1:
             box(f"Core_ConduitArch_{i}", (0.42, 0.48, 8.8), (px * 0.9, py * 0.9, 4.6), mats["brushed_alu"], arch, rot=(0, 0, rot_z))
             box(f"Core_ConduitGlow_{i}", (0.12, 0.1, 7.6), (px * 0.85, py * 0.85, 4.4), mats["emissive_cyan" if (i // 2) % 2 == 0 else "emissive_purple"], arch, rot=(0, 0, rot_z))
+            # Overhead radial energy rib linking pillar to quantum crown hub
+            box(f"Core_CeilingRib_{i}", (4.6, 0.24, 0.34), (math.cos(ang) * 5.8, math.sin(ang) * 5.8, 8.6), mats["graphite"], arch, rot=(0, 0, ang))
+    # Containment core structural collars around glass cylinder
+    for cz in (1.7, 4.1, 6.5):
+        torus(f"Core_GlassCollar_{cz}", 2.02, 0.09, (0, 0, cz), mats["graphite"], core, major_seg=36, minor_seg=8)
 
     # MASSIVE SUSPENDED CENTRAL COMPUTATIONAL QUANTUM CORE
     cyl("Core_Pedestal_Base", 2.8, 0.72, (0, 0, 0.36), mats["graphite"], core, verts=24)

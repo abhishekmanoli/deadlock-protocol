@@ -95,11 +95,11 @@ export const GRAPHICS_PRESETS: Record<GraphicsQualityTier, GraphicsPipelineConfi
     },
     fog: { color: '#020714', near: 18, far: 42 },
     postProcessing: {
-      enabled: false, // Opt-in: toggle true when testing Bloom on emissive server strips
-      bloom: { enabled: true, intensity: 0.45, luminanceThreshold: 0.9, mipmapBlur: true },
+      enabled: true, // Subtle desktop Bloom only (disabled on mobile/low tier)
+      bloom: { enabled: true, intensity: 0.28, luminanceThreshold: 0.95, mipmapBlur: true },
       ambientOcclusion: { enabled: false, intensity: 1.2, radius: 0.35 },
       toneMapping: true,
-      vignette: { enabled: false, darkness: 0.4 },
+      vignette: { enabled: false, darkness: 0.3 },
     },
     vfx: {
       particleCount: 340,
@@ -121,10 +121,10 @@ export const GRAPHICS_PRESETS: Record<GraphicsQualityTier, GraphicsPipelineConfi
     fog: { color: '#020714', near: 20, far: 48 },
     postProcessing: {
       enabled: true,
-      bloom: { enabled: true, intensity: 0.55, luminanceThreshold: 0.85, mipmapBlur: true },
-      ambientOcclusion: { enabled: true, intensity: 1.5, radius: 0.4 },
+      bloom: { enabled: true, intensity: 0.42, luminanceThreshold: 0.88, mipmapBlur: true },
+      ambientOcclusion: { enabled: false, intensity: 1.4, radius: 0.38 },
       toneMapping: true,
-      vignette: { enabled: true, darkness: 0.42 },
+      vignette: { enabled: true, darkness: 0.34 },
     },
     vfx: {
       particleCount: 520,

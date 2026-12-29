@@ -1,6 +1,7 @@
 import React, { Component, ErrorInfo, ReactNode, Suspense, useEffect, useMemo, useRef } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Environment, Html, useGLTF } from '@react-three/drei';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as THREE from 'three';
 import { EnvironmentConfig, EnvironmentId, ENVIRONMENTS, SectorPortal } from '../environmentRegistry';
 import { EnergyTransfer } from '../../game/store';
@@ -23,89 +24,244 @@ class WorldErrorBoundary extends Component<
   }
 }
 
+const DYNAMIC_OR_INTERACTIVE_RE = /ui|sign|hazard|screen|door|portal|terminal|beacon|glass|monitor|display|decal/i;
+
+interface StaticBatchResult {
+  group: THREE.Group;
+  mergedGeometries: THREE.BufferGeometry[];
+  ownedMaterials: THREE.Material[];
+  beforeMeshes: number;
+  afterMeshes: number;
+  triangles: number;
+}
+
+/**
+ * Safely merges static opaque meshes sharing the exact same material into batched draw calls.
+ * Preserves transparent/glass, signs, screens, UI, doors, portals, terminals, and skinned/morph
+ * meshes as independently addressable scene objects. Falls back cleanly per mesh on any mismatch.
+ */
+function buildBatchedEnvironment(
+  sourceScene: THREE.Group,
+  lowPowerLighting: boolean,
+): StaticBatchResult {
+  const root = sourceScene.clone(true);
+  root.updateMatrixWorld(true);
+  const inverseRoot = new THREE.Matrix4().copy(root.matrixWorld).invert();
+
+  const matCache = new Map<THREE.Material, THREE.Material>();
+  const ownedMaterials: THREE.Material[] = [];
+  const mergedGeometries: THREE.BufferGeometry[] = [];
+  const batchBuckets = new Map<THREE.Material, THREE.Mesh[]>();
+  let beforeMeshes = 0;
+  let totalTriangles = 0;
+
+  const prepareMaterial = (orig: THREE.Material, objName: string): THREE.Material => {
+    if (matCache.has(orig)) return matCache.get(orig)!;
+    const m = lowPowerLighting ? orig.clone() : orig;
+    if (lowPowerLighting) ownedMaterials.push(m);
+    const std = m as THREE.MeshStandardMaterial;
+
+    if (std.map) std.map.colorSpace = THREE.SRGBColorSpace;
+    if (std.emissiveMap) std.emissiveMap.colorSpace = THREE.SRGBColorSpace;
+    if (std.normalMap) std.normalMap.colorSpace = THREE.NoColorSpace;
+    if (std.roughnessMap) std.roughnessMap.colorSpace = THREE.NoColorSpace;
+    if (std.metalnessMap) std.metalnessMap.colorSpace = THREE.NoColorSpace;
+
+    // Mobile/low-tier PBR balance (no HDRI IBL):
+    if (lowPowerLighting) {
+      const matName = std.name || '';
+      const isScreen = /screen|sign/i.test(matName);
+      const isWhiteLight = /lightwhite/i.test(matName);
+      if (typeof std.emissiveIntensity === 'number') {
+        const maxEmissive = isWhiteLight ? 0.78 : isScreen ? 0.92 : 0.94;
+        if (std.emissiveIntensity > maxEmissive) {
+          std.emissiveIntensity = maxEmissive;
+        }
+      }
+      if (typeof std.metalness === 'number' && std.metalness > 0.35) {
+        std.metalness = 0.24 + (std.metalness - 0.35) * 0.2;
+      }
+      if (typeof std.roughness === 'number' && !std.transparent && std.roughness < 0.42) {
+        std.roughness = 0.42;
+      }
+      if (
+        std.color &&
+        !isScreen &&
+        !/light/i.test(matName) &&
+        Math.max(std.color.r, std.color.g, std.color.b) > 0.65
+      ) {
+        std.color.multiplyScalar(0.8);
+      }
+    }
+
+    if (std.transparent || /ui|sign|hazard/i.test(objName)) {
+      std.side = THREE.DoubleSide;
+    }
+    std.needsUpdate = true;
+    matCache.set(orig, m);
+    return m;
+  };
+
+  const candidates: THREE.Mesh[] = [];
+  root.traverse((obj) => {
+    if (!(obj instanceof THREE.Mesh)) return;
+    beforeMeshes += 1;
+    obj.receiveShadow = !lowPowerLighting;
+    obj.castShadow = false;
+
+    const geom = obj.geometry;
+    if (geom.index) totalTriangles += geom.index.count / 3;
+    else if (geom.attributes.position) totalTriangles += geom.attributes.position.count / 3;
+
+    const originalMats = Array.isArray(obj.material) ? obj.material : [obj.material];
+    const nextMats = originalMats.map((orig) => (orig ? prepareMaterial(orig, obj.name) : orig));
+    obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
+
+    // Never batch multi-material, skinned, morph-target, transparent, or interactive/sign objects.
+    if (
+      Array.isArray(obj.material) ||
+      obj instanceof THREE.SkinnedMesh ||
+      obj instanceof THREE.InstancedMesh ||
+      !obj.material ||
+      Boolean((obj.material as THREE.MeshStandardMaterial).transparent) ||
+      Boolean((obj as THREE.Mesh).morphTargetInfluences?.length) ||
+      DYNAMIC_OR_INTERACTIVE_RE.test(obj.name || '') ||
+      DYNAMIC_OR_INTERACTIVE_RE.test(obj.material.name || '')
+    ) {
+      return;
+    }
+    candidates.push(obj);
+  });
+
+  candidates.forEach((mesh) => {
+    const mat = mesh.material as THREE.Material;
+    const list = batchBuckets.get(mat);
+    if (list) list.push(mesh);
+    else batchBuckets.set(mat, [mesh]);
+  });
+
+  const batchedGroup = new THREE.Group();
+  batchedGroup.name = 'BatchedStaticGeometry';
+
+  let keptStandalone = 0;
+  batchBuckets.forEach((meshes, mat) => {
+    if (meshes.length < 2) {
+      keptStandalone += meshes.length;
+      return;
+    }
+
+    // Group compatible attribute signatures so mergeGeometries never drops UVs or normals.
+    const subBuckets = new Map<string, THREE.Mesh[]>();
+    meshes.forEach((m) => {
+      const attrs = Object.keys(m.geometry.attributes).sort().join('|');
+      const group = subBuckets.get(attrs);
+      if (group) group.push(m);
+      else subBuckets.set(attrs, [m]);
+    });
+
+    subBuckets.forEach((bucket, sig) => {
+      if (bucket.length < 2) {
+        keptStandalone += bucket.length;
+        return;
+      }
+
+      const baked: THREE.BufferGeometry[] = [];
+      const mat4 = new THREE.Matrix4();
+      const anyIndexed = bucket.some((m) => Boolean(m.geometry.index));
+      const allIndexed = bucket.every((m) => Boolean(m.geometry.index));
+
+      try {
+        for (const m of bucket) {
+          let g = m.geometry.clone();
+          if (anyIndexed && !allIndexed && g.index) {
+            const nonIdx = g.toNonIndexed();
+            g.dispose();
+            g = nonIdx;
+          }
+          mat4.multiplyMatrices(inverseRoot, m.matrixWorld);
+          g.applyMatrix4(mat4);
+          baked.push(g);
+        }
+
+        const merged = mergeGeometries(baked, false);
+        baked.forEach((g) => g.dispose());
+
+        if (!merged) {
+          keptStandalone += bucket.length;
+          return;
+        }
+
+        mergedGeometries.push(merged);
+        const mergedMesh = new THREE.Mesh(merged, mat);
+        mergedMesh.name = `Batch_${(mat.name || 'mat').replace(/\s+/g, '_')}_${sig}`;
+        mergedMesh.receiveShadow = !lowPowerLighting;
+        mergedMesh.castShadow = false;
+        batchedGroup.add(mergedMesh);
+
+        // Hide original meshes (leave node transforms intact; remove from draw list).
+        bucket.forEach((m) => {
+          m.parent?.remove(m);
+        });
+      } catch (err) {
+        baked.forEach((g) => g.dispose());
+        keptStandalone += bucket.length;
+        console.warn('[BlenderWorld] Skipped batch bucket:', mat.name, err);
+      }
+    });
+  });
+
+  if (batchedGroup.children.length > 0) {
+    root.add(batchedGroup);
+  }
+
+  let afterMeshes = 0;
+  root.traverse((obj) => {
+    if (obj instanceof THREE.Mesh) afterMeshes += 1;
+  });
+  void keptStandalone;
+
+  return {
+    group: root,
+    mergedGeometries,
+    ownedMaterials,
+    beforeMeshes,
+    afterMeshes,
+    triangles: Math.round(totalTriangles),
+  };
+}
+
 const LoadedBlenderEnvironment: React.FC<{
   config: EnvironmentConfig;
   lowPowerLighting: boolean;
 }> = ({ config, lowPowerLighting }) => {
   const { scene } = useGLTF(config.glbUrl);
 
-  const { cloned, clonedMaterials } = useMemo(() => {
-    const copy = scene.clone(true);
-    const matCache = new Map<THREE.Material, THREE.Material>();
-    const owned: THREE.Material[] = [];
-
-    copy.traverse((obj) => {
-      if (obj instanceof THREE.Mesh) {
-        obj.receiveShadow = !lowPowerLighting;
-        // Keep real-time shadow casting selective for 8 GB Intel MacBook Air performance
-        obj.castShadow = false;
-        const originalMats = Array.isArray(obj.material) ? obj.material : [obj.material];
-        const nextMats = originalMats.map((orig) => {
-          if (!orig) return orig;
-          if (matCache.has(orig)) return matCache.get(orig)!;
-
-          // Clone material only on low/mobile tier so cached GLTF materials remain intact for desktop presets
-          const m = lowPowerLighting ? orig.clone() : orig;
-          if (lowPowerLighting) owned.push(m);
-          const std = m as THREE.MeshStandardMaterial;
-          if (std.map) {
-            std.map.colorSpace = THREE.SRGBColorSpace;
-          }
-          if (std.emissiveMap) {
-            std.emissiveMap.colorSpace = THREE.SRGBColorSpace;
-          }
-          // Mobile/low-tier PBR balance (no HDRI IBL):
-          // 1) Clamp emissives cleanly so neon strips/screens stay vibrant without white clipping.
-          // 2) Compress high metalness (0.72–0.90) so steel walls/kiosks don't turn pitch black without IBL.
-          // 3) Slightly calm ultra-bright non-metallic ceramic panels so floors match dark cyber atmosphere.
-          if (lowPowerLighting) {
-            const matName = std.name || '';
-            const isScreen = /screen|sign/i.test(matName);
-            const isWhiteLight = /lightwhite/i.test(matName);
-            if (typeof std.emissiveIntensity === 'number') {
-              const maxEmissive = isWhiteLight ? 0.78 : isScreen ? 0.92 : 0.94;
-              if (std.emissiveIntensity > maxEmissive) {
-                std.emissiveIntensity = maxEmissive;
-              }
-            }
-            if (typeof std.metalness === 'number' && std.metalness > 0.35) {
-              std.metalness = 0.24 + (std.metalness - 0.35) * 0.2;
-            }
-            if (typeof std.roughness === 'number' && !std.transparent && std.roughness < 0.42) {
-              std.roughness = 0.42;
-            }
-            if (
-              std.color &&
-              !isScreen &&
-              !/light/i.test(matName) &&
-              Math.max(std.color.r, std.color.g, std.color.b) > 0.65
-            ) {
-              std.color.multiplyScalar(0.8);
-            }
-          }
-          // Make double-sided for thin glass planes & UI signs
-          if (std.transparent || obj.name.includes('UI') || obj.name.includes('Sign') || obj.name.includes('Hazard')) {
-            std.side = THREE.DoubleSide;
-          }
-          std.needsUpdate = true;
-          matCache.set(orig, m);
-          return m;
-        });
-        obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
-      }
-    });
-    return { cloned: copy, clonedMaterials: owned };
-  }, [scene, lowPowerLighting]);
+  const batch = useMemo(
+    () => buildBatchedEnvironment(scene, lowPowerLighting),
+    [scene, lowPowerLighting],
+  );
 
   useEffect(() => {
-    console.info('[BlenderWorld] Mounted environment:', config.id, config.glbUrl);
-    return () => {
-      // Prevent GPU memory leaks when switching sectors on mobile devices.
-      clonedMaterials.forEach((m) => m.dispose());
+    const info = {
+      env: config.id,
+      glb: config.glbUrl,
+      beforeMeshes: batch.beforeMeshes,
+      afterMeshes: batch.afterMeshes,
+      savedDrawCalls: batch.beforeMeshes - batch.afterMeshes,
+      triangles: batch.triangles,
+      lowPowerLighting,
     };
-  }, [config.id, config.glbUrl, clonedMaterials]);
+    console.info('[BlenderWorld] Batched environment:', info);
+    if (typeof window !== 'undefined') {
+      (window as unknown as Record<string, unknown>).__DEADLOCK_RENDER_STATS__ = info;
+    }
+    return () => {
+      batch.mergedGeometries.forEach((g) => g.dispose());
+      batch.ownedMaterials.forEach((m) => m.dispose());
+    };
+  }, [config.id, config.glbUrl, batch, lowPowerLighting]);
 
-  return <primitive object={cloned} position={[0, 0, 0]} />;
+  return <primitive object={batch.group} position={[0, 0, 0]} />;
 };
 
 const RESOURCE_ORB_COLORS = ['#38bdf8', '#c084fc', '#34d399', '#fbbf24', '#f43f5e'];
@@ -194,7 +350,11 @@ const InteractiveTerminalBeacon: React.FC<{
 }> = ({ label, subLabel, color, x, y = 0, z, isNearby, isFinished, hasAlert, showLabel, isServer, pulse, lowPowerLighting = false }) => {
   const ringRef = useRef<THREE.Mesh>(null);
   const coreRef = useRef<THREE.Mesh>(null);
+  const gyroRef = useRef<THREE.Mesh>(null);
   const displayColor = hasAlert ? '#fbbf24' : isFinished ? '#10b981' : color;
+  const plinthColor = lowPowerLighting ? '#41536b' : '#263449';
+  const plinthMetal = lowPowerLighting ? 0.34 : 0.78;
+  const plinthRough = lowPowerLighting ? 0.48 : 0.32;
 
   useFrame(({ clock }) => {
     const t = clock.getElapsedTime();
@@ -204,24 +364,49 @@ const InteractiveTerminalBeacon: React.FC<{
     }
     if (coreRef.current) {
       coreRef.current.rotation.y = t * 1.1;
-      coreRef.current.position.y = 1.68 + Math.sin(t * 2.4) * 0.08;
+      coreRef.current.position.y = 1.72 + Math.sin(t * 2.4) * 0.07;
+    }
+    if (gyroRef.current) {
+      gyroRef.current.rotation.z = -t * 1.35;
+      gyroRef.current.rotation.x = Math.PI * 0.38 + Math.sin(t * 1.1) * 0.14;
+      gyroRef.current.position.y = 1.72 + Math.sin(t * 2.4) * 0.07;
     }
   });
 
   return (
     <group position={[x, y, z]}>
-      {/* Sleek low-profile metallic kiosk plinth */}
-      <mesh position={[0, 0.52, 0]} castShadow receiveShadow>
-        <cylinderGeometry args={[0.38, 0.46, 1.04, 16]} />
-        <meshStandardMaterial
-          color={lowPowerLighting ? '#41536b' : '#334155'}
-          metalness={lowPowerLighting ? 0.32 : 0.78}
-          roughness={lowPowerLighting ? 0.48 : 0.34}
-        />
+      {/* Grounded contact shadow disc keeps plinth anchored on unshadowed mobile floors */}
+      <mesh position={[0, 0.015, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.72, 20]} />
+        <meshBasicMaterial color="#02060f" transparent opacity={0.42} depthWrite={false} />
       </mesh>
-      <mesh position={[0, 1.06, 0]} rotation={[Math.PI / 2, 0, 0]}>
-        <torusGeometry args={[0.4, 0.032, 8, 24]} />
+
+      {/* Multi-tier tactical cyber-pedestal (exact original footprint preserved) */}
+      <mesh position={[0, 0.08, 0]} receiveShadow>
+        <cylinderGeometry args={[0.52, 0.58, 0.16, 8]} />
+        <meshStandardMaterial color={lowPowerLighting ? '#334155' : '#182230'} metalness={plinthMetal} roughness={plinthRough + 0.08} />
+      </mesh>
+      <mesh position={[0, 0.56, 0]} castShadow receiveShadow>
+        <cylinderGeometry args={[0.32, 0.44, 0.84, 8]} />
+        <meshStandardMaterial color={plinthColor} metalness={plinthMetal} roughness={plinthRough} />
+      </mesh>
+      {/* Brushed emitter collar & recessed dark projector dish */}
+      <mesh position={[0, 1.04, 0]} receiveShadow>
+        <cylinderGeometry args={[0.43, 0.36, 0.12, 16]} />
+        <meshStandardMaterial color={lowPowerLighting ? '#64748b' : '#4b5c73'} metalness={lowPowerLighting ? 0.38 : 0.82} roughness={0.34} />
+      </mesh>
+      <mesh position={[0, 1.11, 0]} rotation={[Math.PI / 2, 0, 0]}>
+        <torusGeometry args={[0.4, 0.028, 8, 24]} />
         <meshBasicMaterial color={displayColor} />
+      </mesh>
+      {/* 2 subtle vertical status edge fins */}
+      <mesh position={[0, 0.56, 0.38]}>
+        <boxGeometry args={[0.045, 0.62, 0.03]} />
+        <meshBasicMaterial color={displayColor} transparent opacity={0.82} />
+      </mesh>
+      <mesh position={[0, 0.56, -0.38]}>
+        <boxGeometry args={[0.045, 0.62, 0.03]} />
+        <meshBasicMaterial color={displayColor} transparent opacity={0.82} />
       </mesh>
 
       {/* Floor interaction halo */}
@@ -230,10 +415,14 @@ const InteractiveTerminalBeacon: React.FC<{
         <meshBasicMaterial color={displayColor} transparent opacity={isNearby || hasAlert || pulse ? 0.95 : 0.55} side={THREE.DoubleSide} />
       </mesh>
 
-      {/* Floating diamond beacon */}
-      <mesh ref={coreRef} position={[0, 1.68, 0]}>
-        <octahedronGeometry args={[isServer ? 0.24 : 0.18, 0]} />
-        <meshStandardMaterial color={displayColor} emissive={displayColor} emissiveIntensity={lowPowerLighting ? 0.92 : 1.6} />
+      {/* Floating holographic diamond core + rotating gyro ring */}
+      <mesh ref={coreRef} position={[0, 1.72, 0]}>
+        <octahedronGeometry args={[isServer ? 0.22 : 0.17, 0]} />
+        <meshStandardMaterial color={displayColor} emissive={displayColor} emissiveIntensity={lowPowerLighting ? 0.92 : 1.45} roughness={0.2} metalness={0.1} />
+      </mesh>
+      <mesh ref={gyroRef} position={[0, 1.72, 0]}>
+        <torusGeometry args={[isServer ? 0.34 : 0.27, 0.016, 6, 28]} />
+        <meshBasicMaterial color={displayColor} transparent opacity={0.72} />
       </mesh>
 
       {/* Alert beam column for pending resource requests */}

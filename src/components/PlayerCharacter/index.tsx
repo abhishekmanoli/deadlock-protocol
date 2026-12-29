@@ -195,6 +195,12 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
                 typedMat.map.colorSpace = THREE.SRGBColorSpace;
                 typedMat.map.needsUpdate = true;
               }
+              if ('normalMap' in typedMat && typedMat.normalMap) {
+                typedMat.normalMap.colorSpace = THREE.NoColorSpace;
+              }
+              if ('specularMap' in typedMat && typedMat.specularMap) {
+                typedMat.specularMap.colorSpace = THREE.NoColorSpace;
+              }
               if ('emissiveMap' in typedMat && typedMat.emissiveMap) {
                 typedMat.emissiveMap.colorSpace = THREE.SRGBColorSpace;
               }
@@ -370,6 +376,11 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
       rotation={[0, rotationY, 0]}
     >
       {model && <primitive object={model} />}
+      {/* Subtle grounded contact shadow beneath Alex's boots (keeps feet anchored on unshadowed mobile floors) */}
+      <mesh position={[0, 0.018, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+        <circleGeometry args={[0.42, 20]} />
+        <meshBasicMaterial color="#02060f" transparent opacity={lowPowerLighting ? 0.36 : 0.24} depthWrite={false} />
+      </mesh>
       {/* Desktop: exact original 4-light rig unchanged.
           Mobile/low tier: soft camera-facing back fill + neutral frontal key fill + controlled cyan rim
           (Remember Alex spawns with rotationY = PI, so local -Z faces the third-person camera!) */}
