@@ -1,12 +1,12 @@
-// DEADLOCK PROTOCOL — Production-safe Service Worker (v2)
+// DEADLOCK PROTOCOL — Production-safe Service Worker (v3)
 // - Precaches only the lightweight app shell (never large 3D FBX/GLB/HDR/texture assets).
 // - Network-first for HTML navigations with index.html -> offline.html fallback.
 // - Cache-first ONLY for fingerprinted/hashed Vite JS & CSS bundles (never returns HTML for failed modules).
 // - Large 3D binaries pass straight through to the browser HTTP cache.
 // - Controlled updates via SKIP_WAITING message so active gameplay is never interrupted.
 
-const SHELL_CACHE = 'deadlock-protocol-shell-v2';
-const ASSET_CACHE = 'deadlock-protocol-assets-v2';
+const SHELL_CACHE = 'deadlock-protocol-shell-v3';
+const ASSET_CACHE = 'deadlock-protocol-assets-v3';
 const ACTIVE_CACHES = new Set([SHELL_CACHE, ASSET_CACHE]);
 
 const SHELL_ASSETS = [

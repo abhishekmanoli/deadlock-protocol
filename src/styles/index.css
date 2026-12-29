@@ -39,11 +39,27 @@ body,
   margin: 0;
   padding: 0;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--bg-void);
   color: var(--text-primary);
   font-family: var(--font-ui);
   -webkit-font-smoothing: antialiased;
   user-select: none;
+}
+
+.app-shell {
+  position: relative;
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
+}
+
+.viewport-fill {
+  width: 100vw;
+  height: 100vh;
+  height: 100dvh;
 }
 
 .game-hud-text {
@@ -339,8 +355,8 @@ button {
 
 @media (max-width: 768px), (max-height: 500px) {
   .hud-panel-solid {
-    max-width: 94vw !important;
-    padding: 0.85rem 0.95rem !important;
+    max-width: calc(100vw - max(16px, env(safe-area-inset-left)) - max(16px, env(safe-area-inset-right))) !important;
+    padding: 0.8rem 0.9rem !important;
   }
   .matrix-table {
     font-size: 0.68rem;

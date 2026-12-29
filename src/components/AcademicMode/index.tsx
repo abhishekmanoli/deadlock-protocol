@@ -42,10 +42,15 @@ export const AcademicModeOverlay: React.FC = () => {
           transition={{ duration: 0.22 }}
           style={{
             position: 'fixed',
-            inset: '62px 14px 14px 14px',
-            zIndex: 35,
+            top: 'max(10px, env(safe-area-inset-top))',
+            right: 'max(10px, env(safe-area-inset-right))',
+            bottom: 'max(10px, env(safe-area-inset-bottom))',
+            left: 'max(10px, env(safe-area-inset-left))',
+            zIndex: 44,
             display: 'flex',
             flexDirection: 'column',
+            overflow: 'hidden',
+            borderRadius: '10px',
             pointerEvents: 'auto',
           }}
           className="hud-panel-solid"
@@ -108,10 +113,11 @@ export const AcademicModeOverlay: React.FC = () => {
             style={{
               flex: 1,
               overflowY: 'auto',
-              padding: '0.95rem 1.1rem',
+              overflowX: 'hidden',
+              padding: '0.85rem 0.95rem',
               display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))',
-              gap: '0.9rem',
+              gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 280px), 1fr))',
+              gap: '0.85rem',
             }}
           >
             {/* Column 1: Matrices + Vectors */}

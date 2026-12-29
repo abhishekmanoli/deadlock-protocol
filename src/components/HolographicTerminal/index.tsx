@@ -17,6 +17,7 @@ import {
 import { useGameStore, CAMPAIGN_MISSIONS } from '../../game/store';
 import { getMissionById, isMissionUnlocked } from '../../game/CampaignManager';
 import { getProcessMeta, getResourceMeta } from '../../algorithms/bankersAlgorithm';
+import { useDeviceCapabilities } from '../../utils/deviceCapabilities';
 import { MatrixVisualizer } from '../MatrixVisualizer';
 import { Banker3DVisualizer } from '../Banker3DVisualizer';
 
@@ -38,6 +39,7 @@ const ServerTerminalContent: React.FC<{ processIndex: number }> = ({ processInde
   const submitCustomRequest = useGameStore((s) => s.submitCustomRequest);
   const resetSafeSequencePuzzle = useGameStore((s) => s.resetSafeSequencePuzzle);
   const closeTerminal = useGameStore((s) => s.closeTerminal);
+  const { hasTouch } = useDeviceCapabilities();
 
   const mission = getMissionById(currentMissionId);
   const label = systemState.processLabels[processIndex] ?? `P${processIndex}`;
@@ -427,9 +429,9 @@ const ServerTerminalContent: React.FC<{ processIndex: number }> = ({ processInde
         </div>
       )}
 
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', paddingTop: '0.2rem' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: '0.45rem', paddingTop: '0.2rem' }}>
         <span className="font-mono" style={{ fontSize: '0.68rem', color: '#7dd3fc', display: 'inline-flex', alignItems: 'center', gap: '0.3rem' }}>
-          <BookOpen size={12} /> {mode === 'CAMPAIGN' && mission.kind === 'INSPECT_SYSTEMS' ? 'Station logged for Mission 1 inspection!' : 'Press [ESC] or [E] to exit terminal'}
+          <BookOpen size={12} /> {mode === 'CAMPAIGN' && mission.kind === 'INSPECT_SYSTEMS' ? 'Station logged for Mission 1 inspection!' : hasTouch ? 'Tap Close to resume' : 'Press [ESC] or [E] to exit terminal'}
         </span>
         <button type="button" onClick={closeTerminal} className="cyber-btn-ghost">
           CLOSE &amp; RESUME
@@ -529,6 +531,7 @@ const BriefingTerminalContent: React.FC = () => {
 export const HolographicTerminal: React.FC = () => {
   const activeTerminal = useGameStore((s) => s.activeTerminal);
   const closeTerminal = useGameStore((s) => s.closeTerminal);
+  const { hasTouch } = useDeviceCapabilities();
 
   return (
     <AnimatePresence>
@@ -542,12 +545,14 @@ export const HolographicTerminal: React.FC = () => {
             position: 'fixed',
             inset: 0,
             zIndex: 42,
-            background: 'rgba(1, 6, 16, 0.65)',
-            backdropFilter: 'blur(6px)',
+            background: hasTouch ? 'rgba(1, 6, 16, 0.82)' : 'rgba(1, 6, 16, 0.65)',
+            backdropFilter: hasTouch ? 'none' : 'blur(6px)',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
-            padding: '1.25rem',
+            padding: hasTouch
+              ? 'max(0.65rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left))'
+              : '1.25rem',
             pointerEvents: 'auto',
           }}
         >
@@ -558,8 +563,8 @@ export const HolographicTerminal: React.FC = () => {
             transition={{ duration: 0.18 }}
             className="hud-panel-solid"
             style={{
-              width: 'min(740px, 95vw)',
-              maxHeight: '86vh',
+              width: hasTouch ? 'min(740px, 100%)' : 'min(740px, 95vw)',
+              maxHeight: 'calc(100dvh - max(1.4rem, env(safe-area-inset-top)) - max(1.4rem, env(safe-area-inset-bottom)))',
               borderRadius: '10px',
               display: 'flex',
               flexDirection: 'column',

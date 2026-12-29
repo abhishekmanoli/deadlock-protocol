@@ -11,6 +11,7 @@ import { getProcessMeta } from '../../algorithms/bankersAlgorithm';
 import { useGameStore } from '../../game/store';
 import { getMissionById } from '../../game/CampaignManager';
 import { computeMissionGuidance } from '../../game/guidanceEngine';
+import { useDeviceCapabilities } from '../../utils/deviceCapabilities';
 
 function isWebGLAvailable(): boolean {
   try {
@@ -40,10 +41,12 @@ class CanvasErrorBoundary extends Component<
   }
 }
 
-// Keeps renderer toneMappingExposure synced cleanly when switching environments or graphics tiers
+// Keeps renderer toneMappingExposure and color space synced cleanly across environments & tiers
 const ToneMappingSync: React.FC<{ exposure: number }> = ({ exposure }) => {
   const { gl } = useThree();
   useEffect(() => {
+    gl.outputColorSpace = THREE.SRGBColorSpace;
+    gl.toneMapping = THREE.ACESFilmicToneMapping;
     gl.toneMappingExposure = exposure;
   }, [gl, exposure]);
   return null;
@@ -108,9 +111,14 @@ const FallbackTacticalMap: React.FC = () => {
 
 export const CyberCommandCenter: React.FC = () => {
   const [webglOk, setWebglOk] = useState(true);
+  const [contextLost, setContextLost] = useState(false);
+  const [canvasKey, setCanvasKey] = useState(0);
   const characterRef = useRef<THREE.Group>(null);
   const animationStateRef = useRef<CharacterAnimationState>('idle');
   const velocityRef = useRef<number>(0);
+  const caps = useDeviceCapabilities();
+  const isMobileDevice = caps.deviceClass === 'mobile';
+  const isTouchDevice = caps.hasTouch;
 
   const screen = useGameStore((s) => s.screen);
   const mode = useGameStore((s) => s.mode);
@@ -132,25 +140,83 @@ export const CyberCommandCenter: React.FC = () => {
   const playerYaw = useGameStore((s) => s.playerYaw);
   const helpLevel = useGameStore((s) => s.helpLevel);
 
-  const gfx = GRAPHICS_PRESETS[graphicsTier];
-  const isLowTier = graphicsTier === 'low';
+  // Never allow legacy saved 'high'/'balanced' presets to exhaust mobile GPU VRAM or blow out unshadowed rooms.
+  const effectiveTier = isMobileDevice && graphicsTier === 'high' ? 'balanced' : graphicsTier;
+  const gfx = GRAPHICS_PRESETS[effectiveTier];
+  const isLowTier = effectiveTier === 'low' || isMobileDevice;
   const envConfig = ENVIRONMENTS[activeEnvironmentId];
   const envLight = envConfig.lighting;
 
-  // Mobile/low-tier lighting calibration prevents whiteout on unshadowed non-HDRI scenes.
-  // Desktop balanced/high presets remain 100% untouched (multiplier = 1.0).
-  const ambientIntensity = isLowTier ? envLight.ambientIntensity * 0.52 : envLight.ambientIntensity;
-  const hemiIntensity = isLowTier ? envLight.hemiIntensity * 0.5 : envLight.hemiIntensity;
-  const keyIntensity = isLowTier ? envLight.keyIntensity * 0.72 : envLight.keyIntensity;
-  const rimIntensity = isLowTier ? 0.35 : 0.7;
-  const accentIntensity = isLowTier ? envLight.accentIntensity * 0.45 : envLight.accentIntensity;
-  const exposure = isLowTier ? Number((envLight.exposure * 0.78).toFixed(2)) : envLight.exposure;
+  // Mobile/low-tier lighting calibration prevents whiteout while lifting dark walls & character contrast
+  // across ALL 4 rooms (Ch.1–5). Desktop balanced/high presets remain 100% untouched (multiplier = 1.0).
+  const ambientIntensity = isLowTier ? envLight.ambientIntensity * 0.72 : envLight.ambientIntensity;
+  const hemiIntensity = isLowTier ? envLight.hemiIntensity * 0.68 : envLight.hemiIntensity;
+  const keyIntensity = isLowTier ? envLight.keyIntensity * 0.78 : envLight.keyIntensity;
+  const rimIntensity = isLowTier ? 0.48 : 0.7;
+  const accentIntensity = isLowTier ? envLight.accentIntensity * 0.42 : envLight.accentIntensity;
+  const exposure = isLowTier ? Number((envLight.exposure * 0.88).toFixed(2)) : envLight.exposure;
+  const canvasDpr: [number, number] = isMobileDevice ? [1, 1.25] : gfx.dpr;
+  const shadowsEnabled = isMobileDevice ? false : gfx.shadowsEnabled;
+  const useHdri = !isMobileDevice && effectiveTier !== 'low';
+  const glCleanupRef = useRef<(() => void) | null>(null);
 
   useEffect(() => {
     setWebglOk(isWebGLAvailable());
+    return () => {
+      glCleanupRef.current?.();
+      glCleanupRef.current = null;
+    };
   }, []);
 
   if (!webglOk) return <FallbackTacticalMap />;
+
+  if (contextLost) {
+    return (
+      <div
+        role="alert"
+        style={{
+          position: 'fixed',
+          inset: 0,
+          width: '100vw',
+          height: '100dvh',
+          background: 'radial-gradient(circle at 50% 45%, #11223b 0%, #060d1c 65%, #020611 100%)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '1.5rem',
+          zIndex: 5,
+        }}
+      >
+        <div
+          className="hud-panel-solid"
+          style={{
+            maxWidth: 380,
+            width: '100%',
+            borderRadius: '10px',
+            padding: '1.25rem',
+            textAlign: 'center',
+          }}
+        >
+          <div className="font-display" style={{ fontSize: '0.88rem', color: '#7dd3fc', marginBottom: '0.45rem' }}>
+            3D ENGINE INTERRUPTED
+          </div>
+          <p style={{ fontSize: '0.82rem', color: '#cbd5e1', lineHeight: 1.45, marginBottom: '0.9rem' }}>
+            Android paused the WebGL graphics context to free memory. Tap below to restore the scene cleanly.
+          </p>
+          <button
+            type="button"
+            className="cyber-btn cyber-btn-primary"
+            onClick={() => {
+              setContextLost(false);
+              setCanvasKey((k) => k + 1);
+            }}
+          >
+            RESTORE 3D VIEW
+          </button>
+        </div>
+      </div>
+    );
+  }
 
   const mission = getMissionById(currentMissionId);
   const pendingRequestIndex =
@@ -184,24 +250,44 @@ export const CyberCommandCenter: React.FC = () => {
   return (
     <CanvasErrorBoundary fallback={<FallbackTacticalMap />}>
       <div
+        className="viewport-fill"
         style={{
           position: 'fixed',
           inset: 0,
-          width: '100vw',
-          height: '100vh',
           background: envLight.bgColor,
           zIndex: 0,
         }}
       >
         <Canvas
-          shadows={gfx.shadowsEnabled}
-          dpr={gfx.dpr}
-          style={{ width: '100%', height: '100%', display: 'block' }}
+          key={canvasKey}
+          shadows={shadowsEnabled}
+          dpr={canvasDpr}
+          style={{ width: '100%', height: '100%', display: 'block', background: envLight.bgColor }}
           camera={{ position: [envConfig.spawn.x + 0.35, 2.05, envConfig.spawn.z + 4.1], fov: 62, near: 0.1, far: 140 }}
           gl={{
-            antialias: graphicsTier !== 'low',
+            antialias: !isMobileDevice && effectiveTier !== 'low',
+            outputColorSpace: THREE.SRGBColorSpace,
             toneMapping: THREE.ACESFilmicToneMapping,
             toneMappingExposure: exposure,
+            powerPreference: isMobileDevice ? 'default' : 'high-performance',
+            failIfMajorPerformanceCaveat: false,
+          }}
+          onCreated={({ gl }) => {
+            glCleanupRef.current?.();
+            const dom = gl.domElement;
+            const handleLost = (event: Event) => {
+              event.preventDefault();
+              setContextLost(true);
+            };
+            const handleRestored = () => {
+              setContextLost(false);
+            };
+            dom.addEventListener('webglcontextlost', handleLost, false);
+            dom.addEventListener('webglcontextrestored', handleRestored, false);
+            glCleanupRef.current = () => {
+              dom.removeEventListener('webglcontextlost', handleLost);
+              dom.removeEventListener('webglcontextrestored', handleRestored);
+            };
           }}
         >
           <ToneMappingSync exposure={exposure} />
@@ -217,7 +303,7 @@ export const CyberCommandCenter: React.FC = () => {
             position={[7, 14, 9]}
             intensity={keyIntensity}
             color={envLight.keyColor}
-            castShadow={gfx.shadowsEnabled}
+            castShadow={shadowsEnabled}
             shadow-mapSize-width={gfx.shadowMapSize}
             shadow-mapSize-height={gfx.shadowMapSize}
           />
@@ -237,6 +323,7 @@ export const CyberCommandCenter: React.FC = () => {
             rotationY={Math.PI}
             targetHeight={1.85}
             lowPowerLighting={isLowTier}
+            castShadows={shadowsEnabled}
           />
 
           {screen === 'INTRO' ? (
@@ -261,8 +348,9 @@ export const CyberCommandCenter: React.FC = () => {
             pulse={stationPulse}
             energyTransfers={energyTransfers}
             showLabels={showWorldLabels}
-            useHdri={graphicsTier !== 'low'}
+            useHdri={useHdri}
             lowPowerLighting={isLowTier}
+            isTouchDevice={isTouchDevice}
             waypointTarget={
               guidance?.target
                 ? { x: guidance.target.x, z: guidance.target.z, color: guidance.target.color }

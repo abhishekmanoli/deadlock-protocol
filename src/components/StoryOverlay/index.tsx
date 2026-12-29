@@ -15,6 +15,7 @@ import {
 import { useGameStore } from '../../game/store';
 import { getMissionById } from '../../game/CampaignManager';
 import type { HelpLevel } from '../../data/missions';
+import { useDeviceCapabilities } from '../../utils/deviceCapabilities';
 
 const HELP_DESCRIPTIONS: Record<HelpLevel, { label: string; desc: string; color: string }> = {
   DISCOVERY: {
@@ -46,6 +47,9 @@ export const StoryOverlay: React.FC = () => {
   const xp = useGameStore((s) => s.xp);
   const enterMode = useGameStore((s) => s.enterMode);
   const replayCurrentMission = useGameStore((s) => s.replayCurrentMission);
+  const caps = useDeviceCapabilities();
+  const isCompact = caps.width < 768 || caps.height <= 500;
+  const isNarrow = caps.width < 560;
 
   const briefingMission =
     chapterBriefingMissionId !== null ? getMissionById(chapterBriefingMissionId) : null;
@@ -69,12 +73,15 @@ export const StoryOverlay: React.FC = () => {
               position: 'fixed',
               inset: 0,
               zIndex: 62,
-              background: 'rgba(1, 6, 16, 0.78)',
-              backdropFilter: 'blur(9px)',
+              background: caps.hasTouch ? 'rgba(1, 6, 16, 0.88)' : 'rgba(1, 6, 16, 0.78)',
+              backdropFilter: caps.hasTouch ? 'none' : 'blur(9px)',
               display: 'flex',
-              alignItems: 'center',
+              alignItems: isCompact ? 'flex-start' : 'center',
               justifyContent: 'center',
-              padding: '1.25rem',
+              overflowY: 'auto',
+              padding: isCompact
+                ? 'max(0.65rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left))'
+                : '1.25rem',
               pointerEvents: 'auto',
             }}
           >
@@ -86,22 +93,28 @@ export const StoryOverlay: React.FC = () => {
               style={{
                 maxWidth: 600,
                 width: '100%',
+                maxHeight: 'calc(100dvh - max(1.4rem, env(safe-area-inset-top)) - max(1.4rem, env(safe-area-inset-bottom)))',
+                display: 'flex',
+                flexDirection: 'column',
+                overflow: 'hidden',
+                margin: isCompact ? 'auto 0' : undefined,
                 borderRadius: '12px',
-                padding: '1.65rem 1.85rem',
+                padding: isCompact ? '0.9rem 1rem' : '1.65rem 1.85rem',
                 borderColor: 'rgba(56,189,248,0.58)',
               }}
             >
-              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem' }}>
-                <div className="badge" style={{ background: 'rgba(14,165,233,0.18)', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)' }}>
+              <div style={{ flex: 1, overflowY: 'auto', paddingRight: isCompact ? '0.15rem' : 0 }}>
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+                <div className="badge" style={{ background: 'rgba(14,165,233,0.18)', color: '#7dd3fc', border: '1px solid rgba(56,189,248,0.4)', fontSize: isCompact ? '0.55rem' : '0.62rem' }}>
                   <Compass size={11} /> {briefingMission.chapterLabel ?? briefingMission.code} · {briefingMission.sectorName ?? 'NEXUS-9'}
                 </div>
-                <span className="font-mono" style={{ fontSize: '0.68rem', color: '#94a3b8' }}>YEAR 2149</span>
+                <span className="font-mono" style={{ fontSize: isCompact ? '0.6rem' : '0.68rem', color: '#94a3b8' }}>YEAR 2149</span>
               </div>
 
-              <h2 className="font-display glow-cyan" style={{ fontSize: '1.55rem', color: '#f0f9ff', marginTop: '0.6rem', letterSpacing: '0.06em' }}>
+              <h2 className="font-display glow-cyan" style={{ fontSize: isCompact ? 'clamp(1.05rem, 4.2vw, 1.32rem)' : '1.55rem', color: '#f0f9ff', marginTop: isCompact ? '0.4rem' : '0.6rem', letterSpacing: '0.06em' }}>
                 {briefingMission.title.toUpperCase()}
               </h2>
-              <div style={{ fontSize: '0.86rem', color: '#7dd3fc', marginBottom: '0.95rem' }}>
+              <div style={{ fontSize: isCompact ? '0.76rem' : '0.86rem', color: '#7dd3fc', marginBottom: isCompact ? '0.55rem' : '0.95rem' }}>
                 {briefingMission.subtitle}
               </div>
 
@@ -111,30 +124,30 @@ export const StoryOverlay: React.FC = () => {
                   background: 'rgba(3, 14, 30, 0.85)',
                   border: '1px solid rgba(56,189,248,0.28)',
                   borderRadius: '8px',
-                  padding: '0.9rem 1rem',
+                  padding: isCompact ? '0.62rem 0.72rem' : '0.9rem 1rem',
                   display: 'flex',
                   flexDirection: 'column',
-                  gap: '0.52rem',
-                  marginBottom: '1rem',
+                  gap: isCompact ? '0.36rem' : '0.52rem',
+                  marginBottom: isCompact ? '0.65rem' : '1rem',
                 }}
               >
                 {(briefingMission.atlasDialogue ?? [briefingMission.storyIntro]).map((line, i) => (
-                  <div key={i} style={{ display: 'flex', gap: '0.55rem', alignItems: 'flex-start', fontSize: '0.84rem', color: '#e2f1ff', lineHeight: 1.42 }}>
-                    <Bot size={15} color="#22d3ee" style={{ flexShrink: 0, marginTop: 3 }} />
+                  <div key={i} style={{ display: 'flex', gap: '0.48rem', alignItems: 'flex-start', fontSize: isCompact ? '0.75rem' : '0.84rem', color: '#e2f1ff', lineHeight: 1.36 }}>
+                    <Bot size={14} color="#22d3ee" style={{ flexShrink: 0, marginTop: 2 }} />
                     <span>{line.replace(/^ATLAS:\s*/, '')}</span>
                   </div>
                 ))}
               </div>
 
               {/* Concepts taught through this chapter */}
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '1rem' }}>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.34rem', marginBottom: isCompact ? '0.65rem' : '1rem' }}>
                 {briefingMission.conceptFocus.map((c) => (
                   <span
                     key={c}
                     className="font-mono"
                     style={{
-                      fontSize: '0.64rem',
-                      padding: '0.2rem 0.5rem',
+                      fontSize: isCompact ? '0.58rem' : '0.64rem',
+                      padding: isCompact ? '0.16rem 0.42rem' : '0.2rem 0.5rem',
                       borderRadius: '4px',
                       background: 'rgba(16,185,129,0.12)',
                       border: '1px solid rgba(52,211,153,0.35)',
@@ -147,11 +160,11 @@ export const StoryOverlay: React.FC = () => {
               </div>
 
               {/* Adaptive Help Level Picker */}
-              <div style={{ marginBottom: '1.15rem' }}>
-                <div className="font-display" style={{ fontSize: '0.64rem', color: '#94a3b8', letterSpacing: '0.1em', marginBottom: '0.4rem' }}>
+              <div style={{ marginBottom: isCompact ? '0.5rem' : '1.15rem' }}>
+                <div className="font-display" style={{ fontSize: isCompact ? '0.58rem' : '0.64rem', color: '#94a3b8', letterSpacing: '0.1em', marginBottom: '0.35rem' }}>
                   ADAPTIVE ASSISTANCE LEVEL
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: '0.45rem' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: isNarrow ? '1fr' : 'repeat(3, 1fr)', gap: isCompact ? '0.38rem' : '0.45rem' }}>
                   {(['DISCOVERY', 'GUIDED', 'CHALLENGE'] as HelpLevel[]).map((lvl) => {
                     const active = helpLevel === lvl;
                     const meta = HELP_DESCRIPTIONS[lvl];
@@ -162,7 +175,7 @@ export const StoryOverlay: React.FC = () => {
                         onClick={() => setHelpLevel(lvl)}
                         style={{
                           textAlign: 'left',
-                          padding: '0.5rem 0.6rem',
+                          padding: isCompact ? '0.42rem 0.52rem' : '0.5rem 0.6rem',
                           borderRadius: '6px',
                           cursor: 'pointer',
                           border: `1.5px solid ${active ? meta.color : 'rgba(148,163,184,0.22)'}`,
@@ -170,10 +183,10 @@ export const StoryOverlay: React.FC = () => {
                           color: '#f0f9ff',
                         }}
                       >
-                        <div className="font-display" style={{ fontSize: '0.64rem', fontWeight: 700, color: active ? meta.color : '#cbd5e1' }}>
+                        <div className="font-display" style={{ fontSize: isCompact ? '0.6rem' : '0.64rem', fontWeight: 700, color: active ? meta.color : '#cbd5e1' }}>
                           {meta.label}
                         </div>
-                        <div style={{ fontSize: '0.65rem', color: '#94a3b8', marginTop: '0.15rem', lineHeight: 1.25 }}>
+                        <div style={{ fontSize: isCompact ? '0.62rem' : '0.65rem', color: '#94a3b8', marginTop: '0.12rem', lineHeight: 1.24 }}>
                           {meta.desc}
                         </div>
                       </button>
@@ -181,15 +194,18 @@ export const StoryOverlay: React.FC = () => {
                   })}
                 </div>
               </div>
+              </div>
 
+              <div style={{ flexShrink: 0, paddingTop: isCompact ? '0.65rem' : 0 }}>
               <button
                 type="button"
                 onClick={dismissChapterBriefing}
                 className="cyber-btn cyber-btn-primary"
-                style={{ width: '100%', padding: '0.78rem', fontSize: '0.82rem' }}
+                style={{ width: '100%', padding: isCompact ? '0.62rem' : '0.78rem', fontSize: isCompact ? '0.74rem' : '0.82rem' }}
               >
                 <Play size={15} /> BEGIN {briefingMission.chapterLabel ?? briefingMission.code}
               </button>
+              </div>
             </motion.div>
           </motion.div>
         )}
@@ -206,12 +222,14 @@ export const StoryOverlay: React.FC = () => {
               position: 'fixed',
               inset: 0,
               zIndex: 66,
-              background: 'rgba(1, 5, 14, 0.84)',
-              backdropFilter: 'blur(10px)',
+              background: caps.hasTouch ? 'rgba(1, 5, 14, 0.9)' : 'rgba(1, 5, 14, 0.84)',
+              backdropFilter: caps.hasTouch ? 'none' : 'blur(10px)',
               display: 'flex',
               alignItems: 'center',
               justifyContent: 'center',
-              padding: '1.25rem',
+              padding: isCompact
+                ? 'max(0.65rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left))'
+                : '1.25rem',
               pointerEvents: 'auto',
             }}
           >
@@ -223,10 +241,10 @@ export const StoryOverlay: React.FC = () => {
               style={{
                 maxWidth: 660,
                 width: '100%',
-                maxHeight: '88vh',
+                maxHeight: 'calc(100dvh - max(1.4rem, env(safe-area-inset-top)) - max(1.4rem, env(safe-area-inset-bottom)))',
                 overflowY: 'auto',
                 borderRadius: '12px',
-                padding: '1.65rem 1.85rem',
+                padding: isCompact ? '1rem' : '1.65rem 1.85rem',
                 borderColor: atlasRestored ? '#34d399' : '#38bdf8',
               }}
             >
@@ -245,7 +263,7 @@ export const StoryOverlay: React.FC = () => {
               </div>
 
               {/* High-level KPI strip */}
-              <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: '0.55rem', margin: '1rem 0' }}>
+              <div style={{ display: 'grid', gridTemplateColumns: isNarrow ? 'repeat(2, 1fr)' : 'repeat(4, 1fr)', gap: '0.55rem', margin: '1rem 0' }}>
                 {[
                   { label: 'CHAPTERS', value: `${completedMissionIds.length}/5`, color: '#38bdf8' },
                   { label: 'ACCURACY', value: totalDecisions > 0 ? `${overallAccuracy}%` : '—', color: overallAccuracy >= 75 ? '#34d399' : '#fbbf24' },

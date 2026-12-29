@@ -6,6 +6,14 @@ import { useDeviceCapabilities } from '../../utils/deviceCapabilities';
 
 const JOYSTICK_RADIUS = 52;
 
+function formatCompactTargetLabel(label: string): string {
+  const upper = label.toUpperCase();
+  if (upper.includes('BANKER 3D VISUALIZER')) return 'BANKER LAB';
+  if (upper.includes('MISSION BRIEFING')) return 'BRIEFING';
+  if (upper.includes('ACADEMIC SECURITY')) return 'ACADEMIC';
+  return label;
+}
+
 export const MobileControls: React.FC = () => {
   const caps = useDeviceCapabilities();
   const screen = useGameStore((s) => s.screen);
@@ -27,9 +35,11 @@ export const MobileControls: React.FC = () => {
   const setCrouching = useGameStore((s) => s.setCrouching);
   const mode = useGameStore((s) => s.mode);
   const isShortLandscape = !caps.isPortrait && caps.height <= 500;
-  const joyRadius = isShortLandscape ? 42 : JOYSTICK_RADIUS;
-  const btnSize = isShortLandscape ? 44 : 52;
-  const actSize = isShortLandscape ? 58 : 66;
+  const isNarrowPortrait = caps.isPortrait && caps.width < 600;
+  const joyRadius = isShortLandscape ? 40 : isNarrowPortrait ? 44 : JOYSTICK_RADIUS;
+  const btnSize = isShortLandscape ? 42 : isNarrowPortrait ? 46 : 52;
+  const actSize = isShortLandscape ? 54 : isNarrowPortrait ? 60 : 66;
+  const navBtnSize = isShortLandscape ? 32 : 34;
 
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const [sprintOn, setSprintOn] = useState(false);
@@ -61,6 +71,22 @@ export const MobileControls: React.FC = () => {
       resetMobileInput();
     }
   }, [canControl]);
+
+  // Reset active touch vectors on screen rotation or pause/visibility change so input never sticks.
+  useEffect(() => {
+    const clearStuckTouch = () => {
+      joyPointerId.current = null;
+      camPointerId.current = null;
+      setKnob({ x: 0, y: 0 });
+      resetMobileInput();
+    };
+    window.addEventListener('orientationchange', clearStuckTouch);
+    document.addEventListener('visibilitychange', clearStuckTouch);
+    return () => {
+      window.removeEventListener('orientationchange', clearStuckTouch);
+      document.removeEventListener('visibilitychange', clearStuckTouch);
+    };
+  }, []);
 
   if (!canControl) return null;
 
@@ -129,35 +155,48 @@ export const MobileControls: React.FC = () => {
         touchAction: 'none',
       }}
     >
-      {/* Subtle dismissible rotate-device suggestion for portrait phones */}
+      {/* Compact dismissible rotate-device hint for portrait phones (clear of Alex, objective & minimap) */}
       {caps.deviceClass === 'mobile' && caps.isPortrait && !rotateDismissed && (
         <div
-          className="hud-panel-solid"
+          className="mobile-hud-chip"
           style={{
             position: 'fixed',
-            top: 'max(124px, env(safe-area-inset-top))',
+            top: 'max(132px, calc(env(safe-area-inset-top) + 126px))',
             left: '50%',
             transform: 'translateX(-50%)',
             borderRadius: '999px',
-            padding: '0.36rem 0.82rem',
+            padding: '0.2rem 0.44rem 0.2rem 0.6rem',
             display: 'inline-flex',
             alignItems: 'center',
-            gap: '0.45rem',
-            fontSize: '0.66rem',
-            color: '#e0f2fe',
+            gap: '0.32rem',
+            fontSize: '0.58rem',
+            color: '#dbeafe',
+            whiteSpace: 'nowrap',
+            borderColor: 'rgba(56,189,248,0.42)',
             pointerEvents: 'auto',
             zIndex: 30,
           }}
         >
-          <RotateCw size={13} color="#22d3ee" />
-          <span className="font-display">ROTATE FOR LANDSCAPE</span>
+          <RotateCw size={11} color="#22d3ee" />
+          <span className="font-display" style={{ letterSpacing: '0.06em' }}>ROTATE</span>
           <button
             type="button"
             onClick={() => setRotateDismissed(true)}
             aria-label="Dismiss rotate hint"
-            style={{ background: 'none', border: 'none', color: '#94a3b8', cursor: 'pointer', display: 'flex' }}
+            style={{
+              background: 'none',
+              border: 'none',
+              color: '#94a3b8',
+              cursor: 'pointer',
+              display: 'flex',
+              padding: '0.18rem',
+              minWidth: 22,
+              minHeight: 22,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
           >
-            <X size={13} />
+            <X size={12} />
           </button>
         </div>
       )}
@@ -179,15 +218,19 @@ export const MobileControls: React.FC = () => {
         }}
       />
 
-      {/* Touch Pause + Academic + Help quick buttons (replaces desktop ESC/TAB/H keycaps) */}
+      {/* Touch Pause + Academic + Help quick buttons (never overlap top-left card on 360px portrait!) */}
       <div
         style={{
           position: 'fixed',
-          top: isShortLandscape ? 'max(6px, env(safe-area-inset-top))' : 'max(10px, env(safe-area-inset-top))',
-          left: '50%',
-          transform: 'translateX(-50%)',
+          top: isNarrowPortrait
+            ? 'max(54px, calc(env(safe-area-inset-top) + 50px))'
+            : isShortLandscape
+              ? 'max(6px, env(safe-area-inset-top))'
+              : 'max(10px, env(safe-area-inset-top))',
+          left: isNarrowPortrait ? 'max(10px, env(safe-area-inset-left))' : '50%',
+          transform: isNarrowPortrait ? 'none' : 'translateX(-50%)',
           display: 'flex',
-          gap: '0.4rem',
+          gap: '0.38rem',
           pointerEvents: 'auto',
         }}
       >
@@ -197,8 +240,8 @@ export const MobileControls: React.FC = () => {
             onClick={() => toggleGuidanceHelp()}
             aria-label="Open ATLAS Help"
             style={{
-              width: isShortLandscape ? 34 : 38,
-              height: isShortLandscape ? 34 : 38,
+              width: navBtnSize,
+              height: navBtnSize,
               borderRadius: '50%',
               border: '1px solid rgba(56,189,248,0.52)',
               background: 'rgba(4, 12, 26, 0.88)',
@@ -216,8 +259,8 @@ export const MobileControls: React.FC = () => {
           onClick={() => toggleAcademicMode()}
           aria-label="Open Academic Data"
           style={{
-            width: isShortLandscape ? 34 : 38,
-            height: isShortLandscape ? 34 : 38,
+            width: navBtnSize,
+            height: navBtnSize,
             borderRadius: '50%',
             border: '1px solid rgba(168,85,247,0.52)',
             background: 'rgba(4, 12, 26, 0.88)',
@@ -234,8 +277,8 @@ export const MobileControls: React.FC = () => {
           onClick={() => setPaused(true)}
           aria-label="Pause Game"
           style={{
-            width: isShortLandscape ? 34 : 38,
-            height: isShortLandscape ? 34 : 38,
+            width: navBtnSize,
+            height: navBtnSize,
             borderRadius: '50%',
             border: '1px solid rgba(56,189,248,0.52)',
             background: 'rgba(4, 12, 26, 0.88)',
@@ -258,8 +301,8 @@ export const MobileControls: React.FC = () => {
         aria-label="Movement Joystick"
         style={{
           position: 'fixed',
-          left: isShortLandscape ? 'max(14px, env(safe-area-inset-left))' : 'max(20px, env(safe-area-inset-left))',
-          bottom: isShortLandscape ? 'max(14px, env(safe-area-inset-bottom))' : 'max(24px, env(safe-area-inset-bottom))',
+          left: isShortLandscape ? 'max(14px, env(safe-area-inset-left))' : 'max(16px, env(safe-area-inset-left))',
+          bottom: isShortLandscape ? 'max(12px, env(safe-area-inset-bottom))' : 'max(20px, env(safe-area-inset-bottom))',
           width: joyRadius * 2 + 12,
           height: joyRadius * 2 + 12,
           borderRadius: '50%',
@@ -274,8 +317,8 @@ export const MobileControls: React.FC = () => {
       >
         <div
           style={{
-            width: isShortLandscape ? 38 : 44,
-            height: isShortLandscape ? 38 : 44,
+            width: isShortLandscape ? 36 : isNarrowPortrait ? 40 : 44,
+            height: isShortLandscape ? 36 : isNarrowPortrait ? 40 : 44,
             borderRadius: '50%',
             background: 'rgba(14, 165, 233, 0.72)',
             border: '1.5px solid #bae6fd',
@@ -285,20 +328,46 @@ export const MobileControls: React.FC = () => {
         />
       </div>
 
+      {/* Compact context interact pill centered between joystick & ACT on landscape so it never competes with ACT */}
+      {nearbyTarget && !isNarrowPortrait && (
+        <div
+          className="mobile-hud-chip font-display"
+          style={{
+            position: 'fixed',
+            bottom: 'max(14px, env(safe-area-inset-bottom))',
+            left: '50%',
+            transform: 'translateX(-50%)',
+            fontSize: '0.6rem',
+            fontWeight: 700,
+            letterSpacing: '0.06em',
+            color: nearbyTarget.color,
+            borderColor: nearbyTarget.color,
+            padding: '0.22rem 0.56rem',
+            whiteSpace: 'nowrap',
+            maxWidth: 'calc(100vw - 320px)',
+            overflow: 'hidden',
+            textOverflow: 'ellipsis',
+            pointerEvents: 'none',
+          }}
+        >
+          {formatCompactTargetLabel(nearbyTarget.label)}
+        </div>
+      )}
+
       {/* RIGHT THUMB: Sprint / Crouch / Interact Action Cluster */}
       <div
         style={{
           position: 'fixed',
-          right: isShortLandscape ? 'max(14px, env(safe-area-inset-right))' : 'max(20px, env(safe-area-inset-right))',
-          bottom: isShortLandscape ? 'max(14px, env(safe-area-inset-bottom))' : 'max(24px, env(safe-area-inset-bottom))',
+          right: isShortLandscape ? 'max(14px, env(safe-area-inset-right))' : 'max(16px, env(safe-area-inset-right))',
+          bottom: isShortLandscape ? 'max(12px, env(safe-area-inset-bottom))' : 'max(20px, env(safe-area-inset-bottom))',
           display: 'flex',
           flexDirection: 'column',
           alignItems: 'flex-end',
-          gap: isShortLandscape ? '0.42rem' : '0.55rem',
+          gap: isShortLandscape ? '0.38rem' : '0.48rem',
           pointerEvents: 'none',
         }}
       >
-        <div style={{ display: 'flex', gap: '0.48rem', pointerEvents: 'auto' }}>
+        <div style={{ display: 'flex', gap: '0.44rem', pointerEvents: 'auto' }}>
           <button
             type="button"
             onPointerDown={(e) => {
@@ -344,7 +413,7 @@ export const MobileControls: React.FC = () => {
               flexDirection: 'column',
               alignItems: 'center',
               justifyContent: 'center',
-              fontSize: '0.58rem',
+              fontSize: '0.56rem',
               fontFamily: 'Orbitron, sans-serif',
               fontWeight: 700,
               gap: '1px',
@@ -355,24 +424,29 @@ export const MobileControls: React.FC = () => {
           </button>
         </div>
 
-        {/* Context label right above ACT when near an interactable (replaces desktop [E] prompt!) */}
-        {nearbyTarget && (
+        {/* Compact context pill positioned neatly between joystick & ACT on narrow portrait */}
+        {nearbyTarget && isNarrowPortrait && (
           <div
             className="mobile-hud-chip font-display"
             style={{
-              fontSize: '0.64rem',
+              position: 'fixed',
+              bottom: 'max(16px, env(safe-area-inset-bottom))',
+              left: '50%',
+              transform: 'translateX(-50%)',
+              fontSize: '0.58rem',
               fontWeight: 700,
-              letterSpacing: '0.05em',
+              letterSpacing: '0.04em',
               color: nearbyTarget.color,
               borderColor: nearbyTarget.color,
-              padding: '0.2rem 0.5rem',
+              padding: '0.18rem 0.48rem',
               whiteSpace: 'nowrap',
-              maxWidth: '46vw',
+              maxWidth: 'calc(100vw - 196px)',
               overflow: 'hidden',
               textOverflow: 'ellipsis',
+              pointerEvents: 'none',
             }}
           >
-            {nearbyTarget.label}
+            {formatCompactTargetLabel(nearbyTarget.label)}
           </div>
         )}
 

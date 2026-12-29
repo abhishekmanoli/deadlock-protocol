@@ -11,7 +11,7 @@ export const App: React.FC = () => {
   const screen = useGameStore((s) => s.screen);
 
   return (
-    <main style={{ position: 'relative', width: '100vw', height: '100vh', overflow: 'hidden' }}>
+    <main className="app-shell">
       {/* Live 3D Cyber Defence Operations Center (always rendered for seamless transition) */}
       <CyberCommandCenter />
 

@@ -201,7 +201,8 @@ export const GameHUD: React.FC = () => {
   const caps = useDeviceCapabilities();
   const hasTouch = caps.hasTouch;
   const isShortLandscape = hasTouch && !caps.isPortrait && caps.height <= 500;
-  const isMobile = hasTouch && caps.deviceClass === 'mobile';
+  const isNarrowPortrait = hasTouch && caps.isPortrait && caps.width < 600;
+  const radarSize = isNarrowPortrait ? 72 : isShortLandscape ? 72 : hasTouch ? 88 : 114;
 
   const guidance =
     mode === 'CAMPAIGN'
@@ -221,11 +222,10 @@ export const GameHUD: React.FC = () => {
         })
       : null;
 
-  // Suppress redundant bottom-left ATLAS subtitle on touch devices when it repeats the top-left objective
+  // Suppress redundant bottom-left ATLAS subtitle on touch devices when it repeats objective / keycaps
   const isRedundantAiMessage =
     hasTouch &&
-    /virtual joystick|touch joystick|glowing waypoint|press \[?e\]?/i.test(aiMessage);
-  const radarSize = isShortLandscape ? 74 : hasTouch ? 88 : 114;
+    /virtual joystick|touch joystick|glowing waypoint|press \[?e\]?|\[tab\]|\[esc\]|press \[?h\]?/i.test(aiMessage);
 
   const progressText =
     mission.kind === 'INSPECT_SYSTEMS'
@@ -286,7 +286,13 @@ export const GameHUD: React.FC = () => {
               position: 'fixed',
               top: hasTouch ? 'max(8px, env(safe-area-inset-top))' : 20,
               left: hasTouch ? 'max(10px, env(safe-area-inset-left))' : 24,
-              maxWidth: hasTouch ? (isShortLandscape ? 'min(220px, 34vw)' : 'min(210px, 48vw)') : 'min(340px, 50vw)',
+              maxWidth: isNarrowPortrait
+                ? 'calc(100vw - 108px)'
+                : hasTouch
+                  ? isShortLandscape
+                    ? 'min(232px, 31vw)'
+                    : 'min(260px, 36vw)'
+                  : 'min(340px, 50vw)',
               borderLeft: '2.5px solid #22d3ee',
               padding: hasTouch ? '0.32rem 0.56rem' : undefined,
               paddingLeft: hasTouch ? '0.56rem' : '0.68rem',
@@ -295,19 +301,23 @@ export const GameHUD: React.FC = () => {
             <div
               className="font-display"
               style={{
-                fontSize: hasTouch ? '0.64rem' : '0.66rem',
+                fontSize: hasTouch ? 'clamp(0.58rem, 1.8vw, 0.66rem)' : '0.66rem',
                 fontWeight: 700,
-                letterSpacing: hasTouch ? '0.09em' : '0.14em',
+                letterSpacing: hasTouch ? '0.07em' : '0.14em',
                 color: '#7dd3fc',
                 display: 'flex',
                 alignItems: 'center',
-                gap: '0.45rem',
-                whiteSpace: hasTouch ? 'nowrap' : undefined,
+                gap: '0.4rem',
+                whiteSpace: 'nowrap',
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
               }}
             >
-              <span>{mode === 'CAMPAIGN' ? mission.title.toUpperCase() : 'FREE PLAY'}</span>
+              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                {mode === 'CAMPAIGN' ? mission.title.toUpperCase() : 'FREE PLAY'}
+              </span>
               {mode === 'CAMPAIGN' && (
-                <span className="font-mono" style={{ fontSize: hasTouch ? '0.64rem' : '0.64rem', color: '#fde68a' }}>
+                <span className="font-mono" style={{ fontSize: '0.62rem', color: '#fde68a', flexShrink: 0 }}>
                   {progressText}
                 </span>
               )}
@@ -317,23 +327,28 @@ export const GameHUD: React.FC = () => {
                 className="font-mono"
                 style={{
                   marginTop: '0.14rem',
-                  fontSize: '0.66rem',
+                  fontSize: 'clamp(0.6rem, 1.9vw, 0.68rem)',
                   color: '#f0f9ff',
                   lineHeight: 1.25,
                   display: 'flex',
                   alignItems: 'center',
                   gap: '0.28rem',
+                  whiteSpace: 'nowrap',
+                  overflow: 'hidden',
+                  textOverflow: 'ellipsis',
                 }}
               >
                 {guidance?.target ? (
                   <>
-                    <Navigation size={11} color={guidance.target.color} />
-                    <span>
+                    <Navigation size={11} color={guidance.target.color} style={{ flexShrink: 0 }} />
+                    <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
                       {guidance.target.shortLabel} · {guidance.distanceMeters.toFixed(1)}m
                     </span>
                   </>
                 ) : (
-                  <span>{guidance?.actionInstruction ?? 'Explore facility sectors.'}</span>
+                  <span style={{ overflow: 'hidden', textOverflow: 'ellipsis' }}>
+                    {guidance?.actionInstruction ?? 'Explore facility sectors.'}
+                  </span>
                 )}
               </div>
             ) : (
@@ -489,25 +504,42 @@ export const GameHUD: React.FC = () => {
             )}
           </div>
 
-          {/* Compact Non-Blocking 3-Level ATLAS Guidance Drawer */}
+          {/* Compact Non-Blocking 3-Level ATLAS Guidance Drawer (scrollable & centered on touch/short screens) */}
           <AnimatePresence>
             {showGuidanceHelp && guidance && (
               <motion.div
-                initial={{ opacity: 0, x: 18 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 18 }}
+                initial={{ opacity: 0, x: hasTouch ? 0 : 18, y: hasTouch ? 12 : 0 }}
+                animate={{ opacity: 1, x: 0, y: 0 }}
+                exit={{ opacity: 0, x: hasTouch ? 0 : 18, y: hasTouch ? 12 : 0 }}
                 className="hud-panel-solid"
-                style={{
-                  position: 'fixed',
-                  top: 210,
-                  right: 22,
-                  width: 'min(320px, 86vw)',
-                  borderRadius: '10px',
-                  padding: '0.85rem 0.95rem',
-                  pointerEvents: 'auto',
-                  zIndex: 35,
-                  borderColor: 'rgba(56,189,248,0.55)',
-                }}
+                style={
+                  hasTouch
+                    ? {
+                        position: 'fixed',
+                        top: '50%',
+                        left: '50%',
+                        transform: 'translate(-50%, -50%)',
+                        width: 'min(360px, calc(100vw - 24px))',
+                        maxHeight: 'calc(100dvh - max(24px, env(safe-area-inset-top)) - max(24px, env(safe-area-inset-bottom)))',
+                        overflowY: 'auto',
+                        borderRadius: '10px',
+                        padding: '0.85rem 0.95rem',
+                        pointerEvents: 'auto',
+                        zIndex: 48,
+                        borderColor: 'rgba(56,189,248,0.55)',
+                      }
+                    : {
+                        position: 'fixed',
+                        top: 210,
+                        right: 22,
+                        width: 'min(320px, 86vw)',
+                        borderRadius: '10px',
+                        padding: '0.85rem 0.95rem',
+                        pointerEvents: 'auto',
+                        zIndex: 35,
+                        borderColor: 'rgba(56,189,248,0.55)',
+                      }
+                }
               >
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.5rem' }}>
                   <div className="font-display" style={{ fontSize: '0.68rem', fontWeight: 700, color: '#7dd3fc', display: 'inline-flex', alignItems: 'center', gap: '0.32rem' }}>
@@ -589,13 +621,23 @@ export const GameHUD: React.FC = () => {
             )}
           </AnimatePresence>
 
-          {/* BOTTOM LEFT: Transient notifications & genuinely new ATLAS alerts (suppress duplicate guidance on touch!) */}
+          {/* BOTTOM LEFT: Transient notifications & single concise non-duplicate ATLAS instruction */}
           <div
             style={{
               position: 'fixed',
-              bottom: isShortLandscape ? 124 : hasTouch ? 156 : 22,
+              bottom: isShortLandscape
+                ? 'max(118px, calc(env(safe-area-inset-bottom) + 110px))'
+                : hasTouch
+                  ? 'max(150px, calc(env(safe-area-inset-bottom) + 138px))'
+                  : 22,
               left: hasTouch ? 'max(10px, env(safe-area-inset-left))' : 24,
-              maxWidth: hasTouch ? (isShortLandscape ? 'min(220px, 34vw)' : 'min(240px, 50vw)') : 'min(360px, 46vw)',
+              maxWidth: isNarrowPortrait
+                ? 'calc(100vw - 148px)'
+                : isShortLandscape
+                  ? 'min(230px, 32vw)'
+                  : hasTouch
+                    ? 'min(260px, 44vw)'
+                    : 'min(360px, 46vw)',
               display: 'flex',
               flexDirection: 'column',
               gap: '0.35rem',
@@ -727,27 +769,38 @@ export const GameHUD: React.FC = () => {
             </div>
           )}
 
-          {/* TELEMETRY: Bottom-right on desktop (unchanged); top-center under touch buttons on mobile/touch */}
+          {/* TELEMETRY: Bottom-right on desktop (unchanged); non-overlapping compact chip on mobile/touch */}
           <div
             className={hasTouch ? 'mobile-hud-chip font-mono' : 'game-hud-text font-mono'}
             style={
               hasTouch
-                ? {
-                    position: 'fixed',
-                    top: isShortLandscape
-                      ? 'max(50px, calc(env(safe-area-inset-top) + 44px))'
-                      : isMobile
-                        ? 'max(54px, calc(env(safe-area-inset-top) + 48px))'
-                        : 'max(54px, calc(env(safe-area-inset-top) + 48px))',
-                    left: '50%',
-                    transform: 'translateX(-50%)',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.5rem',
-                    fontSize: '0.68rem',
-                    padding: '0.22rem 0.56rem',
-                    whiteSpace: 'nowrap',
-                  }
+                ? isNarrowPortrait
+                  ? {
+                      position: 'fixed',
+                      top: 'max(96px, calc(env(safe-area-inset-top) + 92px))',
+                      left: 'max(10px, env(safe-area-inset-left))',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.42rem',
+                      fontSize: '0.62rem',
+                      padding: '0.2rem 0.48rem',
+                      whiteSpace: 'nowrap',
+                      maxWidth: 'calc(100vw - 108px)',
+                    }
+                  : {
+                      position: 'fixed',
+                      top: isShortLandscape
+                        ? 'max(46px, calc(env(safe-area-inset-top) + 42px))'
+                        : 'max(52px, calc(env(safe-area-inset-top) + 48px))',
+                      left: '50%',
+                      transform: 'translateX(-50%)',
+                      display: 'inline-flex',
+                      alignItems: 'center',
+                      gap: '0.5rem',
+                      fontSize: '0.66rem',
+                      padding: '0.2rem 0.52rem',
+                      whiteSpace: 'nowrap',
+                    }
                 : {
                     position: 'fixed',
                     bottom: 22,

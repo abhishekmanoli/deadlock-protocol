@@ -427,9 +427,12 @@ export const useGameStore = create<GameStoreState>((set, get) => ({
   volume: loadedSave.settings.sfxVolume,
   ambientVolume: loadedSave.settings.ambientVolume,
   sfxVolume: loadedSave.settings.sfxVolume,
-  graphicsTier: loadedSaveBundle.exists
-    ? loadedSave.settings.graphicsTier
-    : readCurrentDeviceCapabilities().recommendedTier,
+  graphicsTier: (() => {
+    const caps = readCurrentDeviceCapabilities();
+    // Always protect phones from legacy saved 'balanced'/'high' presets that trigger Android whiteout/OOM.
+    if (caps.deviceClass === 'mobile') return 'low';
+    return loadedSaveBundle.exists ? loadedSave.settings.graphicsTier : caps.recommendedTier;
+  })(),
   hasSavedGame: loadedSaveBundle.exists,
   unlockedDoorIds:
     loadedSave.unlockedDoorIds.length > 0

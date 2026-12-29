@@ -29,13 +29,14 @@ const LoadedBlenderEnvironment: React.FC<{
 }> = ({ config, lowPowerLighting }) => {
   const { scene } = useGLTF(config.glbUrl);
 
-  const cloned = useMemo(() => {
+  const { cloned, clonedMaterials } = useMemo(() => {
     const copy = scene.clone(true);
     const matCache = new Map<THREE.Material, THREE.Material>();
+    const owned: THREE.Material[] = [];
 
     copy.traverse((obj) => {
       if (obj instanceof THREE.Mesh) {
-        obj.receiveShadow = true;
+        obj.receiveShadow = !lowPowerLighting;
         // Keep real-time shadow casting selective for 8 GB Intel MacBook Air performance
         obj.castShadow = false;
         const originalMats = Array.isArray(obj.material) ? obj.material : [obj.material];
@@ -45,6 +46,7 @@ const LoadedBlenderEnvironment: React.FC<{
 
           // Clone material only on low/mobile tier so cached GLTF materials remain intact for desktop presets
           const m = lowPowerLighting ? orig.clone() : orig;
+          if (lowPowerLighting) owned.push(m);
           const std = m as THREE.MeshStandardMaterial;
           if (std.map) {
             std.map.colorSpace = THREE.SRGBColorSpace;
@@ -52,9 +54,34 @@ const LoadedBlenderEnvironment: React.FC<{
           if (std.emissiveMap) {
             std.emissiveMap.colorSpace = THREE.SRGBColorSpace;
           }
-          // Clamp excessive Blender emissiveStrength (3.6–4.2) on unshadowed mobile GPUs while keeping screens/LEDs vibrant
-          if (lowPowerLighting && typeof std.emissiveIntensity === 'number' && std.emissiveIntensity > 1.25) {
-            std.emissiveIntensity = 1.25;
+          // Mobile/low-tier PBR balance (no HDRI IBL):
+          // 1) Clamp emissives cleanly so neon strips/screens stay vibrant without white clipping.
+          // 2) Compress high metalness (0.72–0.90) so steel walls/kiosks don't turn pitch black without IBL.
+          // 3) Slightly calm ultra-bright non-metallic ceramic panels so floors match dark cyber atmosphere.
+          if (lowPowerLighting) {
+            const matName = std.name || '';
+            const isScreen = /screen|sign/i.test(matName);
+            const isWhiteLight = /lightwhite/i.test(matName);
+            if (typeof std.emissiveIntensity === 'number') {
+              const maxEmissive = isWhiteLight ? 0.78 : isScreen ? 0.92 : 0.94;
+              if (std.emissiveIntensity > maxEmissive) {
+                std.emissiveIntensity = maxEmissive;
+              }
+            }
+            if (typeof std.metalness === 'number' && std.metalness > 0.35) {
+              std.metalness = 0.24 + (std.metalness - 0.35) * 0.2;
+            }
+            if (typeof std.roughness === 'number' && !std.transparent && std.roughness < 0.42) {
+              std.roughness = 0.42;
+            }
+            if (
+              std.color &&
+              !isScreen &&
+              !/light/i.test(matName) &&
+              Math.max(std.color.r, std.color.g, std.color.b) > 0.65
+            ) {
+              std.color.multiplyScalar(0.8);
+            }
           }
           // Make double-sided for thin glass planes & UI signs
           if (std.transparent || obj.name.includes('UI') || obj.name.includes('Sign') || obj.name.includes('Hazard')) {
@@ -67,12 +94,16 @@ const LoadedBlenderEnvironment: React.FC<{
         obj.material = Array.isArray(obj.material) ? nextMats : nextMats[0];
       }
     });
-    return copy;
+    return { cloned: copy, clonedMaterials: owned };
   }, [scene, lowPowerLighting]);
 
   useEffect(() => {
     console.info('[BlenderWorld] Mounted environment:', config.id, config.glbUrl);
-  }, [config.id, config.glbUrl]);
+    return () => {
+      // Prevent GPU memory leaks when switching sectors on mobile devices.
+      clonedMaterials.forEach((m) => m.dispose());
+    };
+  }, [config.id, config.glbUrl, clonedMaterials]);
 
   return <primitive object={cloned} position={[0, 0, 0]} />;
 };
@@ -182,7 +213,11 @@ const InteractiveTerminalBeacon: React.FC<{
       {/* Sleek low-profile metallic kiosk plinth */}
       <mesh position={[0, 0.52, 0]} castShadow receiveShadow>
         <cylinderGeometry args={[0.38, 0.46, 1.04, 16]} />
-        <meshStandardMaterial color="#334155" metalness={0.78} roughness={0.34} />
+        <meshStandardMaterial
+          color={lowPowerLighting ? '#41536b' : '#334155'}
+          metalness={lowPowerLighting ? 0.32 : 0.78}
+          roughness={lowPowerLighting ? 0.48 : 0.34}
+        />
       </mesh>
       <mesh position={[0, 1.06, 0]} rotation={[Math.PI / 2, 0, 0]}>
         <torusGeometry args={[0.4, 0.032, 8, 24]} />
@@ -198,7 +233,7 @@ const InteractiveTerminalBeacon: React.FC<{
       {/* Floating diamond beacon */}
       <mesh ref={coreRef} position={[0, 1.68, 0]}>
         <octahedronGeometry args={[isServer ? 0.24 : 0.18, 0]} />
-        <meshStandardMaterial color={displayColor} emissive={displayColor} emissiveIntensity={lowPowerLighting ? 1.05 : 1.6} />
+        <meshStandardMaterial color={displayColor} emissive={displayColor} emissiveIntensity={lowPowerLighting ? 0.92 : 1.6} />
       </mesh>
 
       {/* Alert beam column for pending resource requests */}
@@ -247,7 +282,8 @@ const AirlockPortal: React.FC<{
   portal: SectorPortal;
   isNearby: boolean;
   showLabel: boolean;
-}> = ({ portal, isNearby, showLabel }) => {
+  isTouchDevice?: boolean;
+}> = ({ portal, isNearby, showLabel, isTouchDevice = false }) => {
   const glowRef = useRef<THREE.Mesh>(null);
   useFrame(({ clock }) => {
     if (!glowRef.current) return;
@@ -306,7 +342,7 @@ const AirlockPortal: React.FC<{
               pointerEvents: 'none',
             }}
           >
-            [E] → {portal.label}
+            {isTouchDevice ? `→ ${portal.label}` : `[E] → ${portal.label}`}
           </div>
         </Html>
       )}
@@ -384,6 +420,7 @@ interface BlenderWorldProps {
   showLabels: boolean;
   useHdri: boolean;
   lowPowerLighting?: boolean;
+  isTouchDevice?: boolean;
   waypointTarget?: { x: number; z: number; color: string } | null;
   playerX?: number;
   playerZ?: number;
@@ -401,6 +438,7 @@ export const BlenderWorld: React.FC<BlenderWorldProps> = ({
   showLabels,
   useHdri,
   lowPowerLighting = false,
+  isTouchDevice = false,
   waypointTarget,
   playerX = 0,
   playerZ = 0,
@@ -485,7 +523,7 @@ export const BlenderWorld: React.FC<BlenderWorldProps> = ({
       />
       <InteractiveTerminalBeacon
         label="ACADEMIC"
-        subLabel="Trace [TAB]"
+        subLabel={isTouchDevice ? 'Trace Data' : 'Trace [TAB]'}
         color="#c084fc"
         x={config.securityCoords.x}
         y={config.getFloorHeight ? config.getFloorHeight(config.securityCoords.x, config.securityCoords.z) : 0}
@@ -502,6 +540,7 @@ export const BlenderWorld: React.FC<BlenderWorldProps> = ({
           portal={portal}
           isNearby={nearbyId === portal.id}
           showLabel={showLabels}
+          isTouchDevice={isTouchDevice}
         />
       ))}
 

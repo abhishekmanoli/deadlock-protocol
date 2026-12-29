@@ -32,6 +32,8 @@ export interface PlayerCharacterProps {
   runAnimationUrl?: string;
   /** Uses restrained fill/rim lighting for mobile / low-tier unshadowed scenes */
   lowPowerLighting?: boolean;
+  /** Disables shadow casting when shadows are turned off */
+  castShadows?: boolean;
 }
 
 const DEFAULT_MODEL_URL = '/assets/characters/ALEX.fbx';
@@ -61,10 +63,12 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
   walkAnimationUrl = DEFAULT_WALK_URL,
   runAnimationUrl = DEFAULT_RUN_URL,
   lowPowerLighting = false,
+  castShadows = true,
 }) => {
   const [model, setModel] = useState<THREE.Group | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
   const animControllerRef = useRef<CharacterAnimationController | null>(null);
+  const ownedMaterialsRef = useRef<THREE.Material[]>([]);
 
   useEffect(() => {
     let cancelled = false;
@@ -79,7 +83,7 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
       animUrl: string,
       fbxTarget: THREE.Group,
       wrapper: THREE.Group,
-      options?: { groundCheck?: boolean; timeScale?: number },
+      options?: { groundCheck?: boolean; timeScale?: number; onDone?: () => void },
     ) => {
       loader.load(
         animUrl,
@@ -92,6 +96,7 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
           if (!animFbx.animations || animFbx.animations.length === 0) {
             console.error(`[PlayerCharacter] Animation FBX "${animUrl}" contains no AnimationClips.`);
             disposeObject(animFbx);
+            options?.onDone?.();
             return;
           }
 
@@ -112,6 +117,7 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
               `[PlayerCharacter] No animation tracks from "${animUrl}" matched Alex's skeleton.`,
               stats,
             );
+            options?.onDone?.();
             return;
           }
 
@@ -146,11 +152,13 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
               registeredStates: controller!.getRegisteredStates(),
             });
           }
+          options?.onDone?.();
         },
         undefined,
         (animErr) => {
           if (cancelled) return;
           console.error(`[PlayerCharacter] Failed to load ${stateName} animation "${animUrl}":`, animErr);
+          options?.onDone?.();
         },
       );
     };
@@ -179,8 +187,8 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
             child.receiveShadow = true;
 
             const materials = Array.isArray(child.material) ? child.material : [child.material];
-            materials.forEach((mat) => {
-              if (!mat) return;
+            const nextMaterials = materials.map((mat) => {
+              if (!mat) return mat;
               const typedMat = mat as THREE.MeshStandardMaterial | THREE.MeshPhongMaterial;
               if (typedMat.map) {
                 texturedMatCount += 1;
@@ -196,8 +204,34 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
               if (typedMat.transparent && typedMat.alphaTest === 0 && !typedMat.alphaMap) {
                 typedMat.depthWrite = true;
               }
+
+              // On mobile/low tier (no HDRI IBL), Mixamo's non-PBR MeshPhongMaterial (`Ch18_nonPBR`)
+              // loses specular environment bounce and renders dark leather/hair almost pure black.
+              // Convert a cloned copy to a balanced MeshStandardMaterial with zero emissive glow.
+              if (lowPowerLighting) {
+                const mobileMat = new THREE.MeshStandardMaterial({
+                  name: `${typedMat.name || 'alex'}_mobile`,
+                  map: typedMat.map ?? null,
+                  normalMap: typedMat.normalMap ?? null,
+                  normalScale: new THREE.Vector2(0.65, 0.65),
+                  color: new THREE.Color('#ffffff'),
+                  roughness: 0.62,
+                  metalness: 0.08,
+                  transparent: typedMat.transparent,
+                  opacity: typedMat.opacity ?? 1,
+                  depthWrite: typedMat.depthWrite,
+                  alphaTest: typedMat.alphaTest ?? 0,
+                  side: typedMat.side,
+                });
+                mobileMat.needsUpdate = true;
+                ownedMaterialsRef.current.push(mobileMat);
+                return mobileMat;
+              }
+
               typedMat.needsUpdate = true;
+              return typedMat;
             });
+            child.material = Array.isArray(child.material) ? nextMaterials : nextMaterials[0];
           }
         });
 
@@ -245,18 +279,24 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
         animControllerRef.current = controller;
         setModel(wrapper);
 
-        // Load Idle, Walking & Running clips onto the existing Alex skeleton
+        // Load Idle -> Walking -> Running sequentially to slash peak RAM/VRAM spikes on Android Chrome
         loadAnimationClip('idle', idleAnimationUrl, fbx, wrapper, {
           groundCheck: true,
           timeScale: 1,
-        });
-        loadAnimationClip('walk', walkAnimationUrl, fbx, wrapper, {
-          groundCheck: false,
-          timeScale: 1,
-        });
-        loadAnimationClip('run', runAnimationUrl, fbx, wrapper, {
-          groundCheck: false,
-          timeScale: 1,
+          onDone: () => {
+            if (cancelled) return;
+            loadAnimationClip('walk', walkAnimationUrl, fbx, wrapper, {
+              groundCheck: false,
+              timeScale: 1,
+              onDone: () => {
+                if (cancelled) return;
+                loadAnimationClip('run', runAnimationUrl, fbx, wrapper, {
+                  groundCheck: false,
+                  timeScale: 1,
+                });
+              },
+            });
+          },
         });
       },
       undefined,
@@ -282,8 +322,21 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
       if (loadedObject) {
         disposeObject(loadedObject);
       }
+      ownedMaterialsRef.current.forEach((m) => m.dispose());
+      ownedMaterialsRef.current = [];
     };
-  }, [url, idleAnimationUrl, walkAnimationUrl, runAnimationUrl, targetHeight]);
+  }, [url, idleAnimationUrl, walkAnimationUrl, runAnimationUrl, targetHeight, lowPowerLighting]);
+
+  // Update shadow flags dynamically without ever reloading ALEX.fbx
+  useEffect(() => {
+    if (!model) return;
+    model.traverse((child) => {
+      if (child instanceof THREE.Mesh) {
+        child.castShadow = castShadows;
+        child.receiveShadow = castShadows;
+      }
+    });
+  }, [model, castShadows]);
 
   // Smoothly crossfade between idle, walk, and run based on velocity, and sync stride cadence to speed
   useFrame((_state, delta) => {
@@ -317,11 +370,14 @@ export const PlayerCharacter: React.FC<PlayerCharacterProps> = ({
       rotation={[0, rotationY, 0]}
     >
       {model && <primitive object={model} />}
-      {/* Balanced 3-point character lighting on desktop; restrained 2-light fill/rim on mobile/low tier so bright unshadowed rooms never wash out */}
+      {/* Desktop: exact original 4-light rig unchanged.
+          Mobile/low tier: soft camera-facing back fill + neutral frontal key fill + controlled cyan rim
+          (Remember Alex spawns with rotationY = PI, so local -Z faces the third-person camera!) */}
       {lowPowerLighting ? (
         <>
-          <pointLight position={[1.2, 2.2, 1.8]} color="#dceeff" intensity={1.35} distance={4.8} />
-          <pointLight position={[-1.2, 2.0, -1.6]} color="#67e8f9" intensity={0.85} distance={4.5} />
+          <pointLight position={[1.05, 1.95, -1.85]} color="#f2f6fa" intensity={3.15} distance={5.6} decay={1.4} />
+          <pointLight position={[-1.25, 2.05, 1.45]} color="#f5f7fa" intensity={2.75} distance={5.6} decay={1.4} />
+          <pointLight position={[1.15, 1.75, 1.35]} color="#7dd3fc" intensity={1.35} distance={4.8} decay={1.5} />
         </>
       ) : (
         <>

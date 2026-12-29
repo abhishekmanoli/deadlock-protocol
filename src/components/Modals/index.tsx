@@ -29,6 +29,7 @@ import { computeRank } from '../../game/ScoreManager';
 import type { GraphicsQualityTier } from '../../scenes/graphicsConfig';
 import type { HelpLevel } from '../../data/missions';
 import { ENVIRONMENT_LIST } from '../../scenes/environmentRegistry';
+import { useDeviceCapabilities } from '../../utils/deviceCapabilities';
 
 const AchievementIcon: React.FC<{ icon: string; unlocked: boolean }> = ({ icon, unlocked }) => {
   const color = unlocked ? '#fbbf24' : '#475569';
@@ -96,17 +97,21 @@ export const GameModals: React.FC = () => {
   const resetAllProgress = useGameStore((s) => s.resetAllProgress);
 
   const rank = computeRank(xp);
+  const { hasTouch } = useDeviceCapabilities();
 
   const backdropStyle: MotionStyle = {
     position: 'fixed',
     inset: 0,
     zIndex: 60,
-    background: 'rgba(1, 5, 14, 0.78)',
-    backdropFilter: 'blur(8px)',
+    background: hasTouch ? 'rgba(1, 5, 14, 0.88)' : 'rgba(1, 5, 14, 0.78)',
+    backdropFilter: hasTouch ? 'none' : 'blur(8px)',
     display: 'flex',
     alignItems: 'center',
     justifyContent: 'center',
-    padding: '1.25rem',
+    overflowY: 'auto',
+    padding: hasTouch
+      ? 'max(0.65rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left))'
+      : '1.25rem',
     pointerEvents: 'auto',
   };
 
@@ -225,7 +230,7 @@ export const GameModals: React.FC = () => {
       <AnimatePresence>
         {paused && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={backdropStyle}>
-            <div className="hud-panel-solid" style={{ maxWidth: 400, width: '100%', borderRadius: '10px', padding: '1.5rem' }}>
+            <div className="hud-panel-solid" style={{ maxWidth: 400, width: '100%', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', borderRadius: '10px', padding: hasTouch ? '1rem' : '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '1rem' }}>
                 <h3 className="font-display" style={{ fontSize: '1.05rem', color: '#f0f9ff' }}>COMMAND PAUSED</h3>
                 <button type="button" onClick={() => setPaused(false)} className="cyber-btn-ghost" style={{ padding: '0.25rem' }}>
@@ -261,7 +266,7 @@ export const GameModals: React.FC = () => {
                   <Map size={14} /> FACILITY MAP (FAST TRAVEL)
                 </button>
                 <button type="button" onClick={() => { setPaused(false); toggleAcademicMode(); }} className="cyber-btn">
-                  <Terminal size={14} /> ACADEMIC DATA [TAB]
+                  <Terminal size={14} /> {hasTouch ? 'ACADEMIC DATA' : 'ACADEMIC DATA [TAB]'}
                 </button>
                 <button type="button" onClick={() => { setPaused(false); setShowLearningReport(true); }} className="cyber-btn">
                   <Trophy size={14} /> LEARNING REPORT
@@ -304,7 +309,7 @@ export const GameModals: React.FC = () => {
       <AnimatePresence>
         {showHowToPlay && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={backdropStyle}>
-            <div className="hud-panel-solid" style={{ maxWidth: 620, width: '100%', maxHeight: '86vh', overflowY: 'auto', borderRadius: '10px', padding: '1.5rem' }}>
+            <div className="hud-panel-solid" style={{ maxWidth: 620, width: '100%', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', borderRadius: '10px', padding: hasTouch ? '1rem' : '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.9rem' }}>
                 <h3 className="font-display glow-cyan" style={{ fontSize: '1.08rem', color: '#f0f9ff' }}>
                   HOW TO PLAY — COMMAND BRIEFING
@@ -354,7 +359,7 @@ export const GameModals: React.FC = () => {
       <AnimatePresence>
         {showAchievements && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={backdropStyle}>
-            <div className="hud-panel-solid" style={{ maxWidth: 560, width: '100%', maxHeight: '85vh', overflowY: 'auto', borderRadius: '10px', padding: '1.5rem' }}>
+            <div className="hud-panel-solid" style={{ maxWidth: 560, width: '100%', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', borderRadius: '10px', padding: hasTouch ? '1rem' : '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
                 <div>
                   <h3 className="font-display" style={{ fontSize: '1.05rem', color: '#f0f9ff' }}>COMMENDATIONS &amp; RANK</h3>
@@ -501,7 +506,7 @@ export const GameModals: React.FC = () => {
       <AnimatePresence>
         {showMissionSelect && (
           <motion.div initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} style={backdropStyle}>
-            <div className="hud-panel-solid" style={{ maxWidth: 560, width: '100%', maxHeight: '85vh', overflowY: 'auto', borderRadius: '10px', padding: '1.5rem' }}>
+            <div className="hud-panel-solid" style={{ maxWidth: 560, width: '100%', maxHeight: 'calc(100dvh - 24px)', overflowY: 'auto', borderRadius: '10px', padding: hasTouch ? '1rem' : '1.5rem' }}>
               <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '0.85rem' }}>
                 <h3 className="font-display glow-cyan" style={{ fontSize: '1.05rem', color: '#f0f9ff' }}>SELECT MISSION</h3>
                 <button type="button" onClick={() => setShowMissionSelect(false)} className="cyber-btn-ghost" style={{ padding: '0.25rem' }}>

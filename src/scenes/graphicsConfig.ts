@@ -59,7 +59,7 @@ export interface GraphicsPipelineConfig {
 export const GRAPHICS_PRESETS: Record<GraphicsQualityTier, GraphicsPipelineConfig> = {
   low: {
     tier: 'low',
-    dpr: [1, 1],
+    dpr: [1, 1.25],
     shadowMapSize: 512,
     shadowsEnabled: false,
     hdri: {
@@ -73,11 +73,11 @@ export const GRAPHICS_PRESETS: Record<GraphicsQualityTier, GraphicsPipelineConfi
       enabled: false,
       bloom: { enabled: false, intensity: 0.35, luminanceThreshold: 0.85, mipmapBlur: true },
       ambientOcclusion: { enabled: false, intensity: 1.0, radius: 0.3 },
-      toneMapping: false,
+      toneMapping: true,
       vignette: { enabled: false, darkness: 0.35 },
     },
     vfx: {
-      particleCount: 160,
+      particleCount: 120,
       animatedLights: false,
       glassReflections: false,
     },
